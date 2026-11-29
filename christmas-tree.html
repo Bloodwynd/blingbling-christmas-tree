@@ -108,6 +108,11 @@ const GRAND_PRIZE_VIDEO = 'photos/grand-prize.mp4';   // 终极大奖视频
 const BOX_N = PHOTO_PATHS.length + 1;                 // 35 张照片 + 1 个视频大奖
 // 大奖位置每次刷新随机（盲盒嘛，得靠找）
 const GRAND_PRIZE_IDX = Math.floor(Math.random() * BOX_N);
+// 盒子索引 → 照片索引：跳过被大奖占用的那个位置，
+// 保证 35 个盒子对应 35 张照片，不多出空卡、也不漏掉任何一张
+function boxPhotoIndex(idx) {
+  return idx < GRAND_PRIZE_IDX ? idx : idx - 1;
+}
 
 // ============================================================
 // 基础场景
@@ -1119,7 +1124,7 @@ function animate() {
           updateHint('终极大奖 · 关闭视频返回');
         } else {
           drawAnim.phase = 'cardOut'; drawAnim.t = 0;
-          const card = getCard(box.idx);
+          const card = getCard(boxPhotoIndex(box.idx));
           card.visible = true;
           card.scale.setScalar(0.05);
           card.position.copy(box.group.position);
