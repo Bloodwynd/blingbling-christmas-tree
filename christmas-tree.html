@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>粒子圣诞树 · 盲盒抽卡版</title>
+<title>相爱十年 · 星光抽奖</title>
 <style>
   html, body {
     margin: 0; padding: 0; overflow: hidden;
@@ -75,7 +75,13 @@
   }
   #prize-close:hover, #prize-close:focus-visible { background: #235066; color: white; }
   #prize-tip { color: #c0d8df; font-size: 12px; line-height: 1; letter-spacing: .12em; }
-  /* 手部检测指示：只是"手已识别"的小光点，不是瞄准器 */
+  /* 指尖准星与握拳关闭进度 */
+  #hold {
+    position: fixed; z-index: 15; bottom: 6vh; pointer-events: none;
+    padding: 9px 20px; border-radius: 22px; color: #fff4d4; font-size: 14px;
+    background: linear-gradient(90deg, #826336 var(--held), #10243b var(--held));
+    border: 1px solid #f6cf89;
+  }
   #cursor {
     position: fixed; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px;
     border-radius: 50%; pointer-events: none; z-index: 5;
@@ -84,6 +90,11 @@
     opacity: 0; transition: opacity .3s ease;
   }
   #cursor.show { opacity: .8; }
+  #cursor.aim::after {
+    content: ""; position: absolute; inset: -10px; border-radius: 50%;
+    border: 2px solid #fff2ca; box-shadow: 0 0 10px #ffbb62, inset 0 0 6px #040b24;
+  }
+  #cursor.locked::after { border-color: #87ffe0; box-shadow: 0 0 14px #48ffd6; }
   /* 手势状态徽标 */
   #gesture-badge {
     position: relative; margin-top: 8px; z-index: 5;
@@ -110,28 +121,497 @@
     #hint::after { right: 8px; }
     #gesture-badge { margin-top: 4px; padding: 3px 10px; letter-spacing: 0; }
   }
-  @media (max-width: 540px) {
-    #hint span { display: block; }
-    #hint .divider { display: none; }
+  [hidden] { display: none !important; }
+  #tools {
+    position: fixed; left: 22px; top: 22px; z-index: 6; display: flex; gap: 8px;
+  }
+  #tools button, #letter button {
+    font: inherit; font-size: 13px; color: #ffe3ac; border: 1px solid #f4cb8477;
+    background: #0a1c32e8; border-radius: 24px; padding: 9px 15px; cursor: pointer;
+  }
+  #tools button:hover, #tools button:focus-visible, #letter button:hover { background: #194959; }
+  #tools button:disabled { opacity: .55; cursor: default; }
+  @media (max-width: 1179px) {
+    #tools { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); white-space: nowrap; }
+  }
+  /* 十周年星图 */
+  #journey {
+    position: relative; z-index: 4; width: min(440px, 94vw); margin-top: clamp(6px, 1.6vh, 18px);
+    color: #ffe4ab; text-align: center; user-select: none;
+    background: radial-gradient(ellipse, #06142af7 24%, #0713309c 58%, transparent 74%);
+  }
+  #journey-title {
+    font: 600 clamp(20px, 3vh, 29px)/1.3 "Songti SC", SimSun, serif;
+    letter-spacing: .14em; color: #fff0d0; text-shadow: 0 0 16px #f49864a8, 0 2px 4px #050815;
+  }
+  #journey-title::before, #journey-title::after {
+    content: '✧'; color: #efbd79; font: 17px Georgia; margin: 0 12px;
+  }
+  #stars { display: flex; position: relative; margin: 3px auto; width: min(340px, 92vw); }
+  #stars::before {
+    content: ""; position: absolute; left: 5%; right: 5%; top: 50%; height: 1px;
+    background: linear-gradient(90deg, #ffd189 var(--lit), #8ba7c47a var(--lit)); pointer-events: none;
+  }
+  #stars button {
+    position: relative; flex: 1; min-width: 0; background: transparent; border: none;
+    color: #96acc9; padding: 0; font: 22px/32px Georgia, serif;
+    text-shadow: 0 0 3px #081831, 0 0 6px #081831; cursor: default;
+  }
+  #stars .lit { color: #ffdd8b; text-shadow: 0 0 10px #ff9e36; }
+  #stars .lit:enabled { cursor: pointer; }
+  #stars .lit:enabled:hover, #stars .lit:focus-visible { color: white; transform: scale(1.25); }
+  #stars .next { color: #fff3d7; text-shadow: 0 0 9px #66eeff; }
+  #progress { font-size: 13px; letter-spacing: .06em; text-shadow: 0 1px 4px #000; }
+  #heart-total { color: #a3f8e3; font-variant-numeric: tabular-nums; }
+  #challenge {
+    position: fixed; inset: 0; margin: auto; width: min(370px, 82vw); height: fit-content;
+    border-radius: 22px; border: 1px solid #edc689; color: #ffe7b7; padding: 25px 12px;
+    background: linear-gradient(145deg,#154250fa,#09172ffa); box-shadow: 0 8px 80px #03091df0;
+    text-align: center; z-index: 7;
+  }
+  #challenge h2 { margin: 15px 0; font: bold 22px/1.6 "Songti SC",SimSun,serif; text-wrap: balance; }
+  #challenge small { color:#baebe6; letter-spacing:.14em; }
+  #challenge button { background:none; border:0; color:#c4e8f2; padding:10px; cursor:pointer; font:inherit; font-size:14px; }
+  #challenge #complete, #quiz button, #editor button[type=submit] { border-radius:24px; color:#442515; background:linear-gradient(115deg,#fff1c9,#efba79); padding:11px 18px; }
+  #challenge { max-height: 72vh; overflow: auto; }
+  #challenge h2 { margin: 10px 6px; font-size: 19px; }
+  #challenge img, #editor img { display: block; margin: 10px auto; width: 100%; height: min(22vh,180px); object-fit: contain; }
+  #challenge input, #editor input, #editor select {
+    box-sizing: border-box; width: 100%; border-radius: 12px; border: 1px solid #97bbcf88;
+    padding: 11px; background: #041429; color: #fff7ea; font: inherit;
+  }
+  #quiz { padding: 0 8px; }
+  #feedback { margin: 6px 0; color: #ffdd9d; font-size: 14px; min-height: 1.4em; }
+  #editor {
+    width: min(450px, 82vw); max-height: 85vh; border: 1px solid #e4bc80; border-radius: 18px;
+    color: #ffedc9; background: #10263b; padding: 22px;
+  }
+  #editor::backdrop { background: #020b1acc; }
+  #editor label { display:block; font-size: 14px; line-height: 2.2; }
+  #editor button { margin-top: 12px; padding: 9px; color: inherit; background: transparent; border: none; cursor:pointer; }
+  #editor small { display:block; margin-top:10px; color:#b3dedc; }
+  #sound { position: fixed; right:16px; bottom:14px; z-index:14; display:flex; gap:5px; }
+  #sound button, #sound-settings button, #sound-settings select {
+    background:#071b31ed; color:#ffe3ac; border:1px solid #d7b57488; padding:8px 12px; border-radius:20px; cursor:pointer;
+  }
+  #sound-settings {
+    width: min(360px, 80vw); padding:22px; border:1px solid #efc379; border-radius:20px;
+    color:#ffe7ba; background:linear-gradient(145deg,#174354,#09162f); line-height:1.7;
+  }
+  #sound-settings::backdrop { background:#03081abd; }
+  #sound-settings select, #speed { width:100%; box-sizing:border-box; margin:8px 0; accent-color:#f0c279; }
+  #sound-settings p { color:#cae1ed; font-size:13px; }
+  #sound-settings #listen { background:#ffe0a8; color:#3c2714; margin-right:10px; }
+  @media(max-width: 740px) {
+    #tools { justify-content:center; width:98vw; flex-wrap:wrap; gap:4px; }
+    #tools button { padding:7px; }
+    #sound { bottom:52px; right:8px; }
+    body:has(#edit-questions:not([hidden])) #sound { bottom:auto; top:70px; }
+    #gesture-badge { bottom: 92px; }
+    #challenge { max-height:58vh; }
+  }
+  #stars .winner { color:#ff9d98; }
+  @media (max-height: 500px) { #challenge { top: 65px; padding-block: 8px; } #challenge h2 { margin: 4px; } }
+  #journey:not([hidden]) ~ #hint { margin-top: 7px; font-size: 13px; padding-block: 4px; }
+  #save-warning { color: #ffd8b0; font-size: 12px; }
+  @media (min-width:1180px) { #tools { max-width: 350px; flex-wrap:wrap; } }
+  #letter {
+    position: fixed; inset: 0; z-index: 11; display: grid; place-items: center;
+    background: radial-gradient(ellipse, #113953ab, #030817eb); backdrop-filter: blur(7px);
+  }
+  #letter article {
+    width: min(440px, 89vw); max-height: 88vh; box-sizing: border-box; overflow: auto;
+    padding: clamp(20px, 5vh, 48px) 18px; text-align: center; color: #ffe7bb;
+    border: 1px solid #ecbc77; border-radius: 20px; outline: 1px solid #eac08761; outline-offset: -9px;
+    box-shadow: 0 18px 80px #01071699, 0 0 65px #ffc27926;
+    background: radial-gradient(ellipse at top, #245462, #101f3a 64%, #08152a);
+  }
+  #letter em { font: italic 48px Georgia, serif; text-shadow: 0 0 24px #ffc37385; }
+  #letter h2 { font: bold 26px "Songti SC", SimSun, serif; letter-spacing: .12em; margin: 12px 0; }
+  #letter p { font-size: 15px; color: #f5eee5; line-height: 2; margin: 18px 0; }
+  #letter strong { display: block; margin-bottom: 20px; font-size: 19px; white-space: pre-line; overflow-wrap: anywhere; }
+  #letter small { display: block; margin-top: 12px; color: #bedcd9; }
+  @media (max-width: 1179px) {
+    #gesture-badge { position: fixed; bottom: 57px; right: 50%; transform: translateX(50%); width: max-content; }
+    #tools button { padding: 8px 11px; font-size: 12px; }
+    body.focusing #gesture-badge { visibility: hidden; }
+  }
+  @media (max-width: 420px) {
+    #progress { font-size: 12px; letter-spacing: 0; }
+    #journey-title { font-size: 20px; letter-spacing: .06em; }
+    #journey-title::before, #journey-title::after { margin: 0 4px; }
+  }
+  @media (max-height: 800px) {
+    #journey { margin-top: 4px; }
+    #stars { margin-block: 0; }
+    #stars button { line-height: 25px; font-size: 18px; }
+    #journey:not([hidden]) ~ #hint { margin-top: 4px; font-size: 12px; padding-block: 3px; }
+  }
+  @media (max-height: 480px) {
+    body.focusing #stars, body.focusing #progress { display: none; }
+    #journey-title { font-size: 16px; }
+    #journey-title::before, #journey-title::after { display: none; }
+    #gesture-badge { bottom: 48px; }
+  }
+  /* 矢量主持人，语音事件驱动口型 */
+  #host {
+    position:fixed; left:16px; bottom:16px; z-index:12; display:flex; align-items:flex-end; gap:7px;
+    pointer-events:none; max-width:min(410px,90vw); color:#fff0d3;
+  }
+  #host .host-avatar { width:94px; height:100px; flex:none; overflow:visible; filter:drop-shadow(0 0 13px #ffca6766); animation:host-float 4s ease-in-out infinite; }
+  #host-caption {
+    font:13px/1.7 "Microsoft YaHei",sans-serif; margin-bottom:7px; padding:10px 13px;
+    border:1px solid #d7ad7166; border-radius:16px 16px 16px 3px;
+    background:linear-gradient(120deg,#102b40ee,#081a30ee); max-height:115px; overflow:hidden;
+  }
+  #host-caption:empty { display:none; }
+  #host .eye { transform-box:fill-box; transform-origin:center; animation:host-blink 5s infinite; }
+  #host .mouth { transform-box:fill-box; transform-origin:center; }
+  #host.talking .mouth { animation:host-talk .7s ease-in-out infinite alternate; }
+  #host[data-mood=happy] .cheek { opacity:.8; }
+  #host[data-mood=sad] .mouth { transform:rotate(180deg); }
+  #host[data-mood=expect] svg { animation:host-float .8s ease-in-out infinite; }
+  #rules { width:min(460px,84vw); box-sizing:border-box; max-height:85vh; border:1px solid #f3d18b;
+    border-radius:22px; padding:24px; background:linear-gradient(140deg,#183e50,#09162c); color:#ffe4b4; }
+  #rules::backdrop { background:#010716bb; backdrop-filter:blur(5px); }
+  #rules p { line-height:1.8; font-size:14px; color:#d4e6ee; }
+  #rules strong { color:#ffe0a2; }
+  #rules button { background:#ffe0ab; color:#402c18; border:0; border-radius:22px; padding:10px 18px; cursor:pointer; }
+  @keyframes host-float { 50% { transform:translateY(-5px) rotate(3deg); } }
+  @keyframes host-blink { 0%,43%,47%,100% {transform:scaleY(1)} 45% {transform:scaleY(.1)} }
+  @keyframes host-talk { from {transform:scale(1,1)} to {transform:scale(1.03,1.35)} }
+  @media(max-width:740px) {
+    #host { left:6px; bottom:53px; max-width:calc(100vw - 130px); gap:3px; }
+    #host .host-avatar { width:52px; height:62px; }
+    #host-caption { font-size:11px; padding:6px 9px; max-height:78px; }
+    body.focusing #host-caption { display:none; }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    #host .host-avatar, #host .eye, #host.talking .mouth { animation:none; }
+  }
+  /* 迷你星灵 → 星愿司仪，两个形态共用同一个矢量角色。 */
+  #host { transition:left .7s cubic-bezier(.22,1,.36,1), bottom .7s cubic-bezier(.22,1,.36,1), width .7s ease; }
+  #host .host-avatar { transition:width .65s cubic-bezier(.22,1,.36,1), height .65s cubic-bezier(.22,1,.36,1), filter .6s; }
+  #host .regalia, #host .host-aura { opacity:0; transition:opacity .5s ease; }
+  #host .regalia { transform:translateY(7px) scale(.9); transform-origin:50px 55px; transition:opacity .5s,transform .7s cubic-bezier(.22,1,.36,1); }
+  #host[data-form=dock] svg { width:64px; height:74px; filter:drop-shadow(0 2px 10px #ffc97340); }
+  #host[data-form=dock] #host-caption { display:none; }
+  #host[data-form=presenting] { bottom:26px; width:390px; max-width:calc(50vw - 170px); }
+  #host[data-form=presenting] svg { width:150px; height:165px; filter:drop-shadow(0 0 22px #fdca6e75); }
+  #host[data-form=presenting] .regalia, #host[data-form=presenting] .host-aura,
+  #host[data-form=intro] .regalia, #host[data-form=intro] .host-aura { opacity:1; transform:translateY(0) scale(1); }
+  #host[data-form=presenting] #host-caption { margin-bottom:24px; max-height:170px; font-size:12px; }
+  #host[data-form=presenting] .host-right-arm, #host[data-form=intro] .host-right-arm { animation:host-wave 2.8s ease-in-out infinite; transform-origin:74px 70px; }
+  #host .aura-orbit { transform-origin:50px 52px; animation:host-orbit 28s linear infinite; }
+  #host.morphing, #host.morphing svg, #host.morphing .regalia { transition:none !important; }
+  #host.morphing .regalia, #host.morphing .host-aura { opacity:1; transform:none; }
+  #host[data-mood=happy]:not([data-form=dock]) .host-left-arm { animation:host-wave 1.3s ease-in-out infinite; transform-origin:27px 70px; }
+  #host[data-mood=expect] .brows { transform:translateY(-1px); }
+  #host-recall { position:absolute; left:0; bottom:0; width:64px; height:74px; border:0; background:transparent; color:transparent; pointer-events:auto; cursor:pointer; border-radius:50%; }
+  #host-recall:focus-visible { outline:1px solid #ffdf9f; outline-offset:2px; }
+  #host:not([data-form=dock]) #host-recall { display:none; }
+  #rules { width:min(980px,94vw); max-width:none; padding:26px 32px 32px; max-height:92dvh;
+    overflow:auto; border-radius:28px; border:1px solid #efc989a1;
+    background:
+      radial-gradient(ellipse at 22% 50%,#30656d70,transparent 53%),
+      radial-gradient(ellipse at top right,#70564732,transparent 60%),
+      linear-gradient(135deg,#102a3d,#0a172e 70%);
+    box-shadow:0 35px 110px #010611c7,inset 0 0 0 7px #d7b77d0b; }
+  #rules::backdrop { background:radial-gradient(ellipse,#0a263abf,#02091ced); backdrop-filter:blur(9px); }
+  .stage-topline { display:flex; align-items:center; justify-content:space-between; gap:15px; color:#b9ced3; font:10px Georgia,serif; letter-spacing:.2em; }
+  #rules #skip-rules { padding:7px; background:transparent; color:#c1d5d8; font-size:12px; letter-spacing:.03em; }
+  .intro-layout { display:grid; grid-template-columns: 42% 1fr; gap:30px; align-items:center; min-height:360px; }
+  #host-stage { position:relative; display:grid; place-items:center; min-height:340px; isolation:isolate; }
+  #host-stage::before { content:""; position:absolute; inset:5%; background:radial-gradient(ellipse,#ffd58013,transparent 64%); border-radius:50%; z-index:-1; }
+  #host-stage #host { position:relative; left:auto; bottom:auto; width:100%; max-width:none; display:block; text-align:center; z-index:1; }
+  #host-stage #host .host-avatar { width:min(100%,285px); height:310px; animation:host-float 4.5s ease-in-out infinite; filter:drop-shadow(0 0 24px #f2c5795e); }
+  #host-stage #host-caption, #host-stage #host-recall { display:none; }
+  .host-pedestal { position:absolute; bottom:19px; width:76%; height:30px; border:1px solid #f0cc8a70; border-radius:50%; background:radial-gradient(ellipse,#ffd58c30,transparent 68%); box-shadow:0 0 35px #6ac8d217,inset 0 0 0 5px #ffdfad0b; }
+  .host-stage-label { position:absolute; bottom:-3px; font:11px/1.5 "Microsoft YaHei",sans-serif; color:#dbbf8d; letter-spacing:.14em; }
+  #intro-kicker { color:#8dd6d0; font:11px/1.7 "Microsoft YaHei",sans-serif; letter-spacing:.15em; margin-bottom:9px; }
+  #rules h2 { font:500 clamp(24px,3.4vw,37px)/1.35 "Songti SC",SimSun,serif; letter-spacing:.08em; color:#fff0d0; margin:0 0 18px; text-wrap:balance; }
+  #rules #intro-text { color:#d9e6e8; font:15px/1.9 "Microsoft YaHei",sans-serif; margin:0; min-height:115px; text-wrap:pretty; }
+  #intro-detail { border-left:2px solid #c29b6099; padding:8px 12px; margin-top:14px; font-size:12px; line-height:1.7; color:#cdbfa6; background:#ffe2a403; }
+  #intro-dots { display:flex; gap:8px; margin:23px 0 19px; }
+  #intro-dots span { width:17px; height:3px; border-radius:2px; background:#7495a950; transition:background .3s,width .3s; }
+  #intro-dots span.current { background:#ffe0a0; width:34px; box-shadow:0 0 8px #ffb86044; }
+  .intro-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  #rules #close-rules { background:#fff0c0; color:#3b2a1b; padding:11px 20px; }
+  #rules #read-rules { color:#d3e9e7; border:1px solid #bdd4cd50; background:#1c3c4e; }
+  #rules #intro-voice { background:transparent; color:#b5cecf; padding:10px; }
+  #rules button:focus-visible { outline:2px solid #8ee5dd; outline-offset:4px; }
+  #host:not([data-form=dock]) svg > text { display:none; }
+  #intro-note { display:block; margin-top:12px; color:#8da7b5; font-size:11px; line-height:1.6; }
+  @keyframes host-wave { 0%,100% {transform:rotate(0)} 35% {transform:rotate(-12deg)} 60% {transform:rotate(4deg)} }
+  @keyframes host-orbit { to {transform:rotate(360deg)} }
+  @media(max-width:740px) {
+    #host[data-form=dock] svg, #host-recall { width:48px; height:58px; }
+    #host[data-form=presenting] { bottom:55px; width:calc(100vw - 120px); max-width:none; }
+    #host[data-form=presenting] svg { width:90px; height:100px; }
+    #host[data-form=presenting] #host-caption { font-size:11px; margin-bottom:10px; max-height:115px; }
+    body.focusing #host[data-form=presenting] #host-caption, body:has(#challenge:not([hidden])) #host[data-form=presenting] #host-caption { display:none; }
+    #rules { padding:18px 22px 22px; border-radius:23px; }
+    .stage-topline { font-size:8px; letter-spacing:.13em; }
+    .intro-layout { grid-template-columns:1fr; gap:20px; min-height:0; }
+    #host-stage { min-height:205px; }
+    #host-stage #host .host-avatar { width:220px; height:240px; }
+    .host-pedestal { width:190px; height:20px; bottom:8px; }
+    .host-stage-label { bottom:-12px; font-size:9px; }
+    #rules h2 { font-size:25px; margin-bottom:10px; }
+    #rules #intro-text { font-size:13px; line-height:1.9; min-height:95px; }
+    #intro-detail { font-size:11px; margin-top:10px; padding:6px 10px; }
+    #intro-dots { margin:16px 0; }
+  }
+  @media(max-height:620px) {
+    #rules { padding:14px 24px 18px; }
+    .intro-layout { grid-template-columns:34% 1fr; gap:20px; }
+    #host-stage { min-height:200px; }
+    #host-stage #host .host-avatar { width:180px; height:210px; }
+    .host-pedestal { bottom:2px; }
+    .host-stage-label { bottom:-10px; }
+    #rules #intro-text { min-height:0; font-size:12px; line-height:1.7; }
+    #rules h2 { font-size:24px; margin-bottom:10px; }
+    #intro-detail { margin-top:8px; font-size:10px; }
+    #intro-dots { margin:12px 0; }
+    #intro-note { margin-top:8px; font-size:10px; }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    #host,#host .host-avatar,#host .regalia { transition:none; }
+    #host .aura-orbit,#host .host-right-arm,#host .host-left-arm,#host-stage #host .host-avatar { animation:none !important; }
+  }
+  #gesture-guide {
+    position:fixed; top:18px; right:18px; z-index:6; width:214px; box-sizing:border-box;
+    padding:12px 14px; border-radius:18px; border:1px solid #e6c18640;
+    background:linear-gradient(145deg,#102b40eb,#07162aeb);
+    box-shadow:0 8px 32px #01071642; color:#e3eef0; user-select:none;
+  }
+  #gesture-guide summary { display:flex; align-items:center; gap:7px; cursor:pointer; list-style:none; color:#ffe4af; font-size:13px; letter-spacing:.08em; }
+  #gesture-guide summary::-webkit-details-marker { display:none; }
+  #gesture-guide summary::before { content:""; width:5px; height:5px; border-radius:50%; background:#e6bf7d; box-shadow:0 0 7px #e6bf7d50; }
+  #gesture-guide[data-status=ready] summary::before { background:#80e8c9; }
+  #gesture-guide[data-status=failed] summary::before { background:#f1a47c; }
+  #gesture-guide summary::after { content:"−"; margin-left:auto; color:#95b3c2; font-size:16px; }
+  #gesture-guide:not([open]) summary::after { content:"+"; }
+  #gesture-guide summary:focus-visible { outline:1px solid #8ce2d3; outline-offset:5px; border-radius:4px; }
+  #gesture-guide .guide-list { margin-top:7px; }
+  .gesture-row { display:grid; grid-template-columns:43px 1fr; gap:8px; align-items:center; padding:9px 0; }
+  .gesture-row + .gesture-row { border-top:1px solid #a6c8d51a; }
+  .gesture-row svg { width:39px; height:44px; overflow:visible; color:#f1d3a1; }
+  .gesture-row b { font-size:12px; font-weight:500; color:#ffe6b8; line-height:1.6; }
+  .gesture-row p { font-size:11px; line-height:1.6; margin:2px 0 0; color:#b6cdd6; }
+  #gesture-guide #gesture-badge {
+    position:static; inset:auto; transform:none; margin:4px 0 0; width:auto; max-width:none;
+    padding:8px 0 0; border:0; border-top:1px solid #a6c8d522; border-radius:0; background:none;
+    font-size:10px; line-height:1.6; letter-spacing:0; text-align:left; box-shadow:none;
+  }
+  #gesture-guide #gesture-badge:not(.show) { display:none; }
+  @media(max-width:740px) {
+    #gesture-guide { top:151px; right:8px; width:210px; padding:10px 12px; }
+    #gesture-guide:not([open]) { width:108px; padding:8px 10px; }
+    #gesture-guide summary { font-size:11px; letter-spacing:.03em; }
+    #gesture-guide .guide-list { max-height:calc(100dvh - 260px); overflow-y:auto; }
+    .gesture-row { padding-block:7px; }
+  }
+  @media(max-height:520px) {
+    #gesture-guide { top:12px; right:12px; width:210px; }
+    #gesture-guide:not([open]) { width:108px; padding:8px 10px; }
+    #gesture-guide .guide-list { max-height:calc(100dvh - 94px); overflow-y:auto; }
   }
 </style>
 </head>
 <body>
-<div id="hint"><span>按住鼠标：聚合成树 · 松开：爆开</span><span class="divider"> · </span><span>点击/捏合：抽卡 · 拖拽或握拳移动：旋转</span></div>
+<section id="journey" aria-label="十周年纪念抽奖">
+  <div id="journey-title"></div>
+  <div id="stars" aria-label="点击已点亮的星星回看"></div>
+  <div id="progress" aria-live="polite"><span id="heart-total"></span><span id="progress-separator">　·　</span><span id="remain"></span></div>
+  <div id="save-warning" hidden>浏览器未能保存进度，请保持本页打开</div>
+</section>
+<div id="hint"></div>
+<section id="challenge" hidden aria-live="polite">
+  <small id="task-label"></small>
+  <img id="quiz-photo" alt="这次抽到的回忆照片" hidden>
+  <h2 id="task-text"></h2>
+  <button id="show-hint" hidden>给我一点提示</button>
+  <p id="question-hint" hidden></p>
+  <form id="quiz" hidden>
+    <input id="answer" autocomplete="off" placeholder="写下你的答案" aria-label="你的答案" required>
+    <div id="feedback" role="status"></div>
+    <button type="submit">提交答案</button>
+  </form>
+  <button id="repeat">再听一遍</button>
+  <button id="swap-task">换一个</button>
+  <button id="complete">完成了，再抽一次</button>
+</section>
 <div id="vignette"></div>
 <div id="cursor"></div>
-<div id="gesture-badge">手势加载中……</div>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none">
+  <defs>
+    <symbol id="guide-palm" viewBox="0 0 48 56">
+      <path d="M16 49C12 44 10 37 7 31C5 27 8 25 10 28L15 34L14 13C14 9 19 9 19 13L20 27L20 7C20 3 25 3 25 7L26 27L27 10C27 6 32 7 32 11L32 29L35 18C36 14 41 15 40 19L37 39C36 46 32 51 28 52H21Z" fill="#f0c98b17" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M17 36Q25 32 32 36M20 43Q24 40 28 42" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="guide-fist" viewBox="0 0 48 56">
+      <path d="M12 43L10 28L11 18Q12 13 17 15Q19 10 24 14Q28 10 32 15Q38 13 39 19L39 33Q38 42 33 46L32 51H17L16 46Z" fill="#f0c98b17" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M17 16L18 25Q22 28 24 24V15M25 15L25 24Q30 28 32 24V16M32 17L32 24Q36 27 39 23M12 26Q12 22 16 24L28 29Q32 31 30 34Q28 37 24 35L19 33" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="guide-pinch" viewBox="0 0 48 56">
+      <path d="M15 49Q8 43 9 34Q9 30 12 29L18 27Q22 26 23 29Q24 33 19 35L16 36M14 49L19 52H30Q36 47 38 37L40 18Q40 14 36 14L33 30L33 9Q32 5 29 8L27 28L25 7Q24 4 21 7L20 21" fill="#f0c98b17" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="M20 21Q18 15 13 17Q7 20 12 26L18 29" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <circle cx="15" cy="23" r="9" fill="none" stroke="#8fe4d7" stroke-width="1" stroke-dasharray="2 3"/>
+      <path d="M3 15L7 18M26 30L22 28" stroke="#8fe4d7" stroke-width="1.4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="guide-victory" viewBox="0 0 48 56">
+      <path d="M15 48Q10 42 11 32L12 25L9 9Q8 5 12 4Q15 4 16 8L21 26L25 6Q26 2 30 4Q32 5 31 9L28 28Q32 25 35 29Q40 28 40 33L37 43L32 50H20Z" fill="#f0c98b17" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M13 28Q14 25 18 27L29 33Q32 35 29 38Q27 39 23 37L18 34M28 28L28 33M35 30L34 37" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+<details id="gesture-guide" open aria-label="手势操作指南">
+  <summary>手势指南</summary>
+  <div class="guide-list">
+    <div class="gesture-row">
+      <svg aria-hidden="true"><use href="#guide-palm"/></svg>
+      <div><b>张开手掌</b><p>展开礼盒，准备选礼物</p></div>
+    </div>
+    <div class="gesture-row">
+      <svg aria-hidden="true"><use href="#guide-pinch"/></svg>
+      <div><b>瞄准后捏合</b><p>食指瞄准，亮圈后<br>拇指与食指轻轻捏合</p></div>
+    </div>
+    <div class="gesture-row">
+      <svg aria-hidden="true"><use href="#guide-fist"/></svg>
+      <div><b>握拳</b><p>选礼时合拢成树<br>看照片时保持 1 秒返回</p></div>
+    </div>
+    <div class="gesture-row">
+      <svg viewBox="0 0 64 56" aria-hidden="true">
+        <use href="#guide-fist" x="10" width="44" height="51"/>
+        <path d="M1 27H10M4 24L1 27L4 30M54 27H63M60 24L63 27L60 30" fill="none" stroke="#8fe4d7" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div><b>握拳左右移动</b><p>转动圣诞树</p></div>
+    </div>
+    <div class="gesture-row">
+      <svg aria-hidden="true"><use href="#guide-victory"/></svg>
+      <div><b>比一个 V</b><p>礼盒展开时，快速换一批</p></div>
+    </div>
+  </div>
+  <div id="gesture-badge">手势加载中……</div>
+</details>
+<div id="tools">
+  <button id="show-rules">玩法说明</button>
+  <button id="switch-mode"></button>
+  <button id="shuffle" hidden title="比 V 或按空格键">⟳ 换一批</button>
+  <button id="reset-round" hidden>重置纪念进度</button>
+  <button id="edit-questions" hidden>编辑题库</button>
+</div>
+<div id="sound">
+  <button id="voice">开启语音</button>
+
+</div>
+<aside id="host" data-mood="idle" data-form="dock" aria-label="星星主持人">
+  <svg class="host-avatar" viewBox="0 0 100 110" aria-hidden="true">
+    <defs>
+      <linearGradient id="star-fill" x1="0" y1="0" x2=".85" y2="1">
+        <stop stop-color="#fffef0"/><stop offset=".22" stop-color="#ffedaa"/><stop offset=".56" stop-color="#fac45e"/><stop offset="1" stop-color="#ce7936"/>
+      </linearGradient>
+      <linearGradient id="cape-fill" x2="1" y2="1"><stop stop-color="#4ba9b8"/><stop offset=".5" stop-color="#165070"/><stop offset="1" stop-color="#09223e"/></linearGradient>
+      <radialGradient id="star-shine" cx=".33" cy=".24" r=".76"><stop stop-color="#fffef0" stop-opacity=".95"/><stop offset=".5" stop-color="#fff8d2" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g class="host-aura" fill="none" stroke="#e4c18a">
+      <circle cx="50" cy="52" r="49" stroke-opacity=".22" stroke-width=".35"/>
+      <circle cx="50" cy="52" r="44" stroke-opacity=".3" stroke-width=".45" stroke-dasharray=".7 6"/>
+      <path d="M50 -1V5 M50 99V105 M-3 52H3 M97 52H103" stroke-width="1"/>
+      <g class="aura-orbit"><path d="M15 15v7m-3-3.5h6 M86 81v7m-3-3.5h6 M89 19v5m-2.5-2.5h5" stroke-width="1.3"/></g>
+    </g>
+    <g class="regalia cape">
+      <path d="M28 51 Q12 68 14 94 Q25 88 32 100 Q40 94 50 101 Q62 94 69 101 Q76 89 88 94 Q84 66 71 51Z" fill="url(#cape-fill)" stroke="#eac77e" stroke-width="1.2"/>
+      <path d="M31 67 Q29 86 22 92 M69 67 Q73 84 79 91 M50 70V96" fill="none" stroke="#7adce0" stroke-opacity=".25" stroke-width="1.2"/>
+      <ellipse cx="36" cy="96" rx="8" ry="4" fill="#203b50" stroke="#dcba7f"/>
+      <ellipse cx="65" cy="96" rx="8" ry="4" fill="#203b50" stroke="#dcba7f"/>
+    </g>
+    <path d="M50 8 Q53 7 56 17 L66 37 L90 40 Q98 42 91 49 L74 66 L78 91 Q78 99 70 95 L50 84 L29 95 Q22 98 23 90 L27 66 L9 49 Q3 42 12 40 L35 37 L45 15 Q48 7 50 8Z"
+      fill="url(#star-fill)" stroke="#ffe7ab" stroke-width="2"/>
+    <path d="M50 13L62 40L89 44L69 63L73 88L50 77L28 89L32 63L12 45L38 40Z" fill="url(#star-shine)" opacity=".65"/>
+    <path d="M31 41L45 18 Q49 11 51 14 M14 45L30 61L26 85" fill="none" stroke="#fff8df" stroke-opacity=".7" stroke-width="1.4" stroke-linecap="round"/>
+    <path class="host-left-arm" d="M27 70 Q16 68 12 77" fill="none" stroke="#f3c77d" stroke-width="5" stroke-linecap="round"/>
+    <path class="host-right-arm" d="M74 70 Q85 67 87 57" fill="none" stroke="#f3c77d" stroke-width="5" stroke-linecap="round"/>
+    <ellipse class="eye" cx="38" cy="53" rx="3" ry="4.8" fill="#533222"/>
+    <ellipse class="eye" cx="61" cy="53" rx="3" ry="4.8" fill="#533222"/>
+    <path class="brows" d="M33 43Q38 40 42 43 M57 43Q61 40 66 43" fill="none" stroke="#956235" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="37" cy="51.5" r="1" fill="white"/><circle cx="60" cy="51.5" r="1" fill="white"/>
+    <ellipse class="cheek" cx="29" cy="62" rx="6" ry="3.5" fill="#ef8d78" opacity=".45"/>
+    <ellipse class="cheek" cx="71" cy="62" rx="6" ry="3.5" fill="#ef8d78" opacity=".45"/>
+    <path class="mouth" d="M44 63 Q50 72 56 63 Q50 66 44 63" fill="#7b3930"/>
+    <g class="regalia">
+      <path d="M37 12L34 1L43 6L50 -3L57 6L66 1L63 12Z" fill="#f8db91" stroke="#fff0c3" stroke-width=".8"/>
+      <path d="M38 12H62" stroke="#a8733b" stroke-width="2"/>
+      <path d="M50 1L53 5L50 9L47 5Z" fill="#63d9d3"/>
+      <path d="M31 73Q40 87 50 81Q60 87 70 73" fill="none" stroke="#fff0b8" stroke-width="2"/>
+      <path d="M42 77L50 81L42 85Z M58 77L50 81L58 85Z" fill="#11364b" stroke="#ffe0a0" stroke-width=".6"/>
+      <circle cx="50" cy="81" r="2" fill="#72d9d1"/>
+      <g class="host-mic" transform="rotate(14 86 58)">
+        <rect x="83.5" y="54" width="4.5" height="14" rx="2" fill="#253f52" stroke="#efce95" stroke-width=".8"/>
+        <rect x="81" y="45" width="9.5" height="13" rx="4.6" fill="#edf3dc" stroke="#edc57e"/>
+        <path d="M83 49H88 M83 52H88" stroke="#718990" stroke-width=".6"/>
+      </g>
+    </g>
+    <path d="M33 31 L39 19 M23 39 L29 37" stroke="#fffbea" stroke-width="3" stroke-linecap="round"/>
+    <text x="50" y="105" text-anchor="middle" font-size="9" fill="#ffe0a4" letter-spacing="2">星愿主持人</text>
+  </svg>
+  <div id="host-caption"></div>
+  <button id="host-recall" aria-label="请星星重新讲解规则" title="请星星讲规则">讲解规则</button>
+</aside>
+<dialog id="rules" aria-labelledby="rules-title">
+  <div class="stage-topline"><span>OUR TENTH ANNIVERSARY</span><button id="skip-rules" aria-label="结束介绍，返回游戏">跳过介绍 ×</button></div>
+  <div class="intro-layout">
+    <div id="host-stage"><div class="host-pedestal"></div><span class="host-stage-label">星愿 · 十周年特邀主持</span></div>
+    <div class="intro-copy">
+      <div id="intro-kicker"></div>
+      <h2 id="rules-title"></h2>
+      <p id="intro-text"></p>
+      <div id="intro-detail"></div>
+
+      <div class="intro-actions">
+        <button id="read-rules" hidden>听星星开场</button>
+      </div>
+      <small id="intro-note">星愿正在准备开场…</small>
+    </div>
+  </div>
+</dialog>
+<dialog id="editor" aria-label="编辑回忆题库">
+  <form id="edit-form">
+    <label>选择照片<select id="photo-id"></select></label>
+    <img id="edit-photo" alt="照片预览">
+    <label>回忆问题<input id="question" required maxlength="120"></label>
+    <label>可接受的答案，用 | 分隔<input id="solutions" required maxlength="240"></label>
+    <label>唯一提示<input id="edit-hint" maxlength="60"></label>
+    <small id="edit-note"></small>
+    <button type="submit">保存本题</button>
+    <button type="button" id="restore-question">恢复原题</button>
+    <button type="button" id="close-editor">关闭</button>
+  </form>
+</dialog>
+<div id="letter" role="dialog" aria-modal="true" aria-labelledby="letter-title" hidden>
+  <article>
+    <em>10</em>
+    <h2 id="letter-title">十周年快乐</h2>
+    <div id="win-text"></div>
+    <p>十年前，遇见你是我的幸运。<br>十年后的今天，我最想许的愿，<br>还是和你一起过下一个十年。</p>
+    <strong id="final-gift"></strong>
+    <button id="letter-close">收好这份幸运</button>
+    <small>也可以握拳 1 秒返回</small>
+  </article>
+</div>
 
 <div id="prize">
   <div id="prize-panel">
     <button id="prize-close">✕</button>
     <div id="prize-title">终 极 大 奖</div>
     <video id="prize-video" src="" preload="metadata" playsinline loop></video>
-    <div id="prize-tip">点击空白处或 ✕ 返回</div>
+    <div id="prize-tip">握拳 1 秒或点击空白处返回</div>
   </div>
 </div>
 
-<!-- Three.js 主库 + Bloom 后处理（r128 经典脚本版，file:// 可直接运行） -->
+<div id="hold" hidden>保持握拳，返回礼盒</div>
+<!-- Three.js 主库 + Bloom 后处理 -->
 <script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
 <script src="https://unpkg.com/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
 <script src="https://unpkg.com/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
@@ -157,6 +637,30 @@ const PHOTO_PATHS = Array.from(
   { length: 35 }, (_, i) => 'photos/' + String(i + 1).padStart(2, '0') + '.jpg'
 );
 const GRAND_PRIZE_VIDEO = 'photos/grand-prize.mp4';   // 终极大奖视频
+// 留空时，中奖只展示纪念信。
+const ANNIVERSARY_PRIZE = '';
+const CHALLENGES = [
+  '给对方一个脸颊吻，或送一个飞吻', '抱抱对方，一起慢慢数到十',
+  '对视十秒，先笑的人说一句情话', '轮流说一件最近被对方打动的小事',
+  '手牵手，哼两句属于你们的歌', '一人夸对方一句，不能用同一个词',
+  '一起比个心，拍一张十周年合照', '用三个动作重演第一次约会，让对方猜',
+  '一起做五个开合跳，最后击掌', '一人做三个靠墙俯卧撑，另一人当啦啦队',
+  '倒数三二一，同时说出最想一起去的地方', '在对方手心写一个字，让对方猜'
+];
+const DRAW_LIMIT = 10;
+// 特殊照片不出题。其余照片从本地题库加载问题、答案与一条提示。
+const SPECIAL_CARDS = {
+  '20': { kind:'free', text:'幸运加时！这张照片送你下一次机会。' },
+  '24': { kind:'free', text:'这份幸运来得刚刚好，下一次机会送给你！' },
+  '28': { kind:'free', text:'木屋里藏着一张幸运券，直接解锁下一次机会。' },
+  '29': { kind:'free', text:'甜品时间，也给幸运加一点甜。下一次机会已解锁！' },
+  '25': { kind:'action', text:'回忆先歇一歇，完成一个蹲起，解锁下一次机会。' },
+  '33': { kind:'action', text:'完成一个蹲起，解锁下一次抽奖机会。' },
+  '30': { kind:'action', text:'为我们的十周年跳一下！完成一次开合跳，解锁下一次机会。' },
+  '31': { kind:'action', text:'完成一次开合跳，继续寻找十周年大奖。' },
+  '34': { kind:'deduct', text:'幸运路上的小插曲，奖金池减少十元。下一次机会已解锁。' },
+  '35': { kind:'deduct', text:'奖金池减少十元。若之后中奖，以扣减后的金额结算。' }
+};
 const BOX_N = PHOTO_PATHS.length + 1;                 // 35 张照片 + 1 个视频大奖
 // 大奖位置每次刷新随机（盲盒嘛，得靠找）
 const GRAND_PRIZE_IDX = Math.floor(Math.random() * BOX_N);
@@ -243,6 +747,7 @@ const Input = {
     if (this.state === s) return;
     this.state = s;
     updateHint();
+    refreshTools();
   }
 };
 
@@ -271,36 +776,67 @@ const gesture = {
   ready: false,
   fistHeld: false,        // 握拳中（用于旋转整棵树）
   rotTarget: null,        // 握拳时手掌位置映射的旋转目标角
-  cursorX: 0, cursorY: 0  // 指尖准星像素坐标（抽卡命中测试用）
+  tracking: false, cursorX: 0, cursorY: 0
 };
+const cursorEl = document.getElementById('cursor');
+const gestureGuide = document.getElementById('gesture-guide');
+const compactGuide = matchMedia('(max-width:740px), (max-height:520px)');
+function fitGestureGuide() { gestureGuide.open = !compactGuide.matches; }
+fitGestureGuide();
+compactGuide.addEventListener('change',fitGestureGuide);
+// 折叠与阅读教程不触发底层的合拢、抽取或空格换礼。
+gestureGuide.addEventListener('mousedown', e => e.stopPropagation());
+gestureGuide.addEventListener('mouseup', e => e.stopPropagation());
+gestureGuide.addEventListener('keydown', e => e.stopPropagation());
+
+const holdEl = document.getElementById('hold');
+let holdStart = null;
+function holdToClose(fist) {
+  if (rules.open || !fist || !focusCard) {
+    holdStart = null;
+    holdEl.hidden = true;
+    return;
+  }
+  const now = performance.now();
+  if (holdStart === null) holdStart = now;
+  const elapsed = now - holdStart;
+  holdEl.hidden = elapsed < 150;
+  holdEl.style.setProperty('--held', Math.min(100, elapsed / 10) + '%');
+  if (elapsed >= 1000) dismissFocus();
+}
 
 window.GestureBridge = {
+  holdToClose,
   ready() {
     gesture.ready = true;
+    gestureGuide.dataset.status = 'ready';
     const el = document.getElementById('gesture-badge');
-    el.textContent = '✋ 手势已就绪 · 握拳合拢 / 张手散开 / 捏合开正前方的盲盒';
+    el.textContent = '摄像头已连接 · 单手即可操作';
     el.classList.add('show');
     setTimeout(() => el.classList.remove('show'), 9000);   // 提示一下即可，不长期占屏
   },
   fail(msg) {
+    gestureGuide.dataset.status = 'failed';
     const el = document.getElementById('gesture-badge');
     el.textContent = '手势不可用：' + msg + ' · 继续用鼠标操作';
     el.classList.add('show');
   },
   // x,y 为指尖归一化坐标（已镜像），palmX 为手掌中心（镜像后），用于旋转
   cursor(x, y, visible, palmX) {
-    const cur = document.getElementById('cursor');
-    gesture.cursorX = x * innerWidth;
-    gesture.cursorY = y * innerHeight;
-    cur.style.transform = 'translate(' + gesture.cursorX + 'px,' + gesture.cursorY + 'px)';
-    cur.classList.toggle('show', visible);
+    const smoothing = gesture.tracking ? .55 : 1;
+    gesture.cursorX += (x * innerWidth - gesture.cursorX) * smoothing;
+    gesture.cursorY += (y * innerHeight - gesture.cursorY) * smoothing;
+    gesture.tracking = visible;
+    cursorEl.style.transform = 'translate(' + gesture.cursorX + 'px,' + gesture.cursorY + 'px)';
+    cursorEl.classList.toggle('show', visible && !drawAnim && !focusCard);
     if (gesture.fistHeld && typeof palmX === 'number') {
       gesture.rotTarget = (palmX - 0.5) * 2.6;   // 手左右移动 → 树整体左右转
     }
   },
   // 稳定手势事件：'fist' | 'palm' | 'pinch'
   action(name) {
-    if (prizeOpen || drawAnim || Input.state === 'focus') return;   // 放大态只认鼠标点击
+    if (rules.open || editor.open || prizeOpen || drawAnim || shuffle || Input.state === 'focus' || pendingTask()) return;
+    if (name === 'victory') { shuffleGifts(); return; }
     if (name === 'fist') {
       gesture.fistHeld = true;
       enterTree();
@@ -310,13 +846,17 @@ window.GestureBridge = {
       enterScatter();
     } else if (name === 'pinch') {
       if (Input.state !== 'scatter') return;
-      openFrontBox();   // 不用瞄准：直接开正前方那个
+      // 使用捏合前一帧实际亮起的目标，避免收指时指尖位移造成误抽。
+      if (gesture.tracking && aimedBoxIdx >= 0) startDraw(boxes[aimedBoxIdx]);
     }
   },
   handLost() {
+    holdToClose(false);
     gesture.fistHeld = false;
     gesture.rotTarget = null;
-    document.getElementById('cursor').classList.remove('show');
+    gesture.tracking = false;
+    aimedBoxIdx = -1;
+    cursorEl.classList.remove('show', 'locked');
   }
 };
 
@@ -338,6 +878,7 @@ const tmpColor = new THREE.Color();
 
 let spinBoost = 0;   // 散开瞬间的快速旋转，随时间衰减
 let orbitSpin = 0;   // 盲盒公转累计角度（绕中心 Y 轴）
+let shuffle = null;
 const _orbitTmp = new THREE.Vector3();
 
 for (let i = 0; i < PARTICLE_N; i++) {
@@ -780,8 +1321,8 @@ const boxes = [];       // { group, cube, treePos, phase, idx, ... }
 const pickMeshes = [];  // 射线拾取用（鼠标点选）
 const boxGeo = new THREE.BoxGeometry(BOX_SIZE, BOX_SIZE, BOX_SIZE);
 const ORBIT_R = 5.2;    // 统一轨道半径：保证每个盒子都会转到正前方，人人有机会被打开
-let frontBoxIdx = -1;   // 当前正前方（离相机最近）的盒子，捏合就开它
-let frontTimer = 0;     // 正前方盒子保持时长，避免选中的盒子一闪而过
+let frontBoxIdx = -1;   // 当前高亮的礼盒
+let aimedBoxIdx = -1;   // 仅在指尖命中时有效
 for (let i = 0; i < BOX_N; i++) {
   const skin = i === GRAND_PRIZE_IDX ? prizeSkin : boxSkins[i % 3];
   const group = new THREE.Group();
@@ -808,7 +1349,7 @@ for (let i = 0; i < BOX_N; i++) {
   pickMeshes.push(cube);
 }
 
-// 正前方高亮光晕：提示"现在捏合会开哪一个"
+// 高亮当前目标，捏合与高亮使用相同的礼盒索引。
 const haloMat = new THREE.SpriteMaterial({
   map: glowTex, color: 0xffd780, transparent: true, opacity: 0.6,
   depthWrite: false, blending: THREE.AdditiveBlending
@@ -818,9 +1359,28 @@ halo.scale.setScalar(1.6);
 halo.visible = false;
 scene.add(halo);
 
-function openFrontBox() {
-  if (frontBoxIdx < 0) return;
-  startDraw(boxes[frontBoxIdx]);
+// 散开时礼盒直接挂在 scene。每帧把当前世界坐标投影到 CSS 像素，
+// 不依赖累计圈数，也不沿用上一轮抽卡时的位姿。
+const projected = new THREE.Vector3();
+function targetGift() {
+  let best = -1, bestScore = Infinity;
+  for (const b of boxes) {
+    if (!b.group.visible || b.blend < 1) continue;
+    projected.copy(b.group.position).project(camera);
+    if (Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1 || Math.abs(projected.z) > 1) continue;
+    const x = (projected.x + 1) * innerWidth / 2, y = (1 - projected.y) * innerHeight / 2;
+    const depth = camera.position.z - b.group.position.z;
+    let score = depth;
+    if (gesture.tracking) {
+      const halfSize = BOX_SIZE * camera.projectionMatrix.elements[5] * innerHeight / (4 * depth);
+      const distance = Math.hypot(gesture.cursorX - x, gesture.cursorY - y);
+      const sticky = aimedBoxIdx === b.idx ? 10 : 0;
+      if (distance > halfSize + 32 + sticky) continue;
+      score = distance - sticky - halfSize * .35;
+    }
+    if (score < bestScore) { bestScore = score; best = b.idx; }
+  }
+  return best;
 }
 
 // ---------- 树顶雪花簇（多片小雪花组成，替代原来的星星） ----------
@@ -1240,26 +1800,910 @@ let focusCard = null;  // { box, card } 当前放大的照片卡
 const FOCUS_POS = new THREE.Vector3(0, 1.2, 8.6);  // 照片卡放大后的世界坐标
 const FLY_POS = new THREE.Vector3(0, 1.0, 8.0);    // 盲盒抽中时飞到的位置
 
+// 十周年与自由模式共用开盒动画，只有十周年模式会记录本轮结果。
+let anniversary = true;
+const roundKey = 'blingbling.anniversary.v3';
+const challenge = document.getElementById('challenge');
+const journey = document.getElementById('journey');
+const stars = document.getElementById('stars');
+const letter = document.getElementById('letter');
+const warning = document.getElementById('save-warning');
+const modeBtn = document.getElementById('switch-mode');
+const resetBtn = document.getElementById('reset-round');
+const round = loadRound();
+const results = round.results;
+const byId = id => document.getElementById(id);
+const editor = byId('editor');
+const quiz = byId('quiz');
+const answer = byId('answer');
+const feedback = byId('feedback');
+const voice = byId('voice');
+const synth = window.speechSynthesis;
+const host = byId('host');
+const rules = byId('rules');
+let hostSpeech = 0;
+let currentSpeech = null;
+let nextSpeech = null;
+const speechLines = {
+  opening: ['这一盒，开啦！','来，看看里面。','惊喜会是什么？','把好运打开吧。','就选它啦。','轮到它登场了。','揭晓这一份！','这盒看着有戏。','好运，靠近一点。','准备好接惊喜。','小礼盒，藏了什么？','看看这份心意。'],
+  memory: ['先拆开一段回忆。','这盒装着我们的故事。','还记得这一天吗？','熟悉的画面，回来啦。','来考考我们的默契。','大奖先藏着，回忆先登场。','这一刻，你还记得吗？','看看这张特别的照片。','是我们一起走过的日子。','让这张照片出道题吧。'],
+  free: ['幸运加时，再送一抽。','不用闯关，继续挑吧。','这份幸运，直接送你。','免费机会到手啦。'],
+  action: ['来个小挑战！','动一动，好运继续。','这一关，活动一下。','小小挑战，轮到你啦。'],
+  deduct: ['小插曲，奖金池减十元。','这张卡扣十元，还能继续。'],
+  correct: ['答对啦，加五十！','记得真牢，加五十元。','这份默契，值五十元。','漂亮，奖金加五十！','没忘记呢，加五十元。','回忆满分，加五十！','答中了，奖金加五十。','这题拿下，加五十元。','默契在线，加五十。','好记性，加五十元！'],
+  wrong: ['这题没猜中，扣五十元。','记岔啦，奖金减五十。','差一点，扣五十元。','这次答错，奖金减五十。','回忆打了个盹，扣五十元。','答案不对，减五十元。','这题失手，扣五十元。','没猜对呢，减五十元。','这段记混了，扣五十元。','本题答错，减五十元。'],
+  done: ['挑战完成，继续挑吧。','过关啦，下一盒！','做得好，机会解锁。','小挑战完成，再试试手气。'],
+  duplicate: ['这盒开过了，换一个吧。','它已经揭晓啦，选其他盒子。','这里没有新惊喜啦，换一盒。']
+};
+const lineBags = {};
+const lastLines = {};
+function variedLine(kind) {
+  let bag = lineBags[kind];
+  if (!bag?.length) {
+    bag = [...speechLines[kind]];
+    for (let i=bag.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1));
+      [bag[i],bag[j]]=[bag[j],bag[i]];
+    }
+    if (bag.length>1 && bag.at(-1)===lastLines[kind]) [bag[0],bag[bag.length-1]]=[bag.at(-1),bag[0]];
+    lineBags[kind]=bag;
+  }
+  const text=bag.pop();
+  lastLines[kind]=text;
+  return text;
+}
+let hostDockTimer = null;
+let introTimer = null;
+let introStep = 0;
+let introAuto = false;
+let introVersion = 0;
+const introSteps = [
+  { kicker:'01 / 04　欢迎来到十周年星愿之夜', title:'今晚，让我做你们的主持人。',
+    text:'亲爱的，十周年快乐！我是星愿，今天由我来做主持人。这里有三十六个礼盒，一个藏着大奖。内容开局就固定了，开过的盒子不能重抽。你最多抽十次，抽中立刻结算，十次没中，本轮就结束。',
+    detail:'盒内内容开局就已固定。已打开的盒子不能重抽，十次未中则本轮结束，没有第十抽保底。' },
+  { kicker:'02 / 04　回忆有奖，默契加分', title:'把我们的回忆，变成奖金。',
+    text:'先送你一次免费机会，奖金池从一百元开始。照片题答对加五十，答错扣五十，答完都能继续。每题只提交一次，可以先看一个提示。放心，奖金池最低是零元。',
+    detail:'奖金池最低零元。每道题只结算一次，可以先看一条提示。中奖时，按那一刻的奖金池结算。' },
+  { kicker:'03 / 04　幸运加时，动一动再继续', title:'照片里，还藏着小惊喜。',
+    text:'当然，也有小惊喜！免费卡直接续抽。动作卡做一个蹲起或开合跳，完成后点确认。两张扣减卡各减十元，再送一次机会。无论抽到什么，都不能超过十次哦。',
+    detail:'任何方式都不能超过十抽。第十张卡也会按自身规则结算。照片和结果可以回看，不扣次数。' },
+  { kicker:'04 / 04　准备好，开启你们的幸运', title:'挑一个喜欢的礼盒吧。',
+    text:'现在，张开手掌展开礼盒。食指瞄准，等光圈亮起再捏合，也可以直接点击。握拳一秒返回，比个 V 或按空格换一批。之后我在左下角陪着你，关键时刻会回来主持。好啦，挑一个你喜欢的吧！',
+    detail:'我会在开盒、答题和开奖时回来主持。平时待在左下角，点我就能重新听规则。准备好了吗？' }
+];
+function setHostForm(form) {
+  clearTimeout(hostDockTimer);
+  host.dataset.form = form;
+}
+let hostMorph = null;
+function moveHost(before, duration) {
+  hostMorph?.cancel();
+  const after = host.getBoundingClientRect();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !before.width || !after.width) {
+    host.classList.remove('morphing');
+    return;
+  }
+  hostMorph = host.animate([
+    {transformOrigin:'0 0',transform:'translate(' + (before.left-after.left) + 'px,' + (before.top-after.top) + 'px) scale(' + before.width/after.width + ',' + before.height/after.height + ')'},
+    {transformOrigin:'0 0',transform:'translate(0,0) scale(1,1)'}
+  ],{duration,easing:'cubic-bezier(.22,1,.36,1)'});
+  hostMorph.onfinish = () => { host.classList.remove('morphing'); hostMorph = null; };
+}
+function dockHost() {
+  if (rules.open) return;
+  if (currentSpeech?.started) { scheduleHostDock(1000); return; }
+  setHostForm('dock');
+  host.classList.remove('talking');
+}
+function scheduleHostDock(delay = 1200) {
+  clearTimeout(hostDockTimer);
+  if (!rules.open) hostDockTimer = setTimeout(dockHost,delay);
+}
+function pauseIntro() {
+  introVersion++;
+  clearTimeout(introTimer);
+  clearIntroCaptions();
+  stopSpeaking();
+}
+function stopSpeaking() {
+  hostSpeech++;
+  if (currentSpeech) clearTimeout(currentSpeech.timer);
+  currentSpeech = nextSpeech = null;
+  host.classList.remove('talking');
+  synth?.cancel();
+}
+function hostMessage(text, mood = 'idle', onComplete = null) {
+  if (rules.open) return false;
+  setHostForm('presenting');
+  host.dataset.mood = mood;
+  byId('host-caption').textContent = text;
+  scheduleHostDock(Math.min(18000,Math.max(3200,text.length * 160)));
+  return say(text,false,onComplete);
+}
+function showIntroCaption(index) {
+  introStep = index;
+  const page = introSteps[index];
+  host.dataset.mood = index === introSteps.length - 1 ? 'happy' : 'expect';
+  byId('intro-kicker').textContent = '星愿正在主持 · 十周年星愿之夜';
+  byId('rules-title').textContent = '十年，很高兴一直是你。';
+  byId('intro-text').textContent = page.text;
+  byId('intro-detail').textContent = page.detail;
+}
+let introCaptionTimers = [];
+let introHasBoundary = false;
+function clearIntroCaptions() {
+  introCaptionTimers.forEach(clearTimeout);
+  introCaptionTimers = [];
+}
+function startIntroVisuals(version) {
+  if (version !== introVersion || !rules.open) return;
+  byId('read-rules').hidden = true;
+  byId('intro-note').textContent = '星愿会连贯讲完，讲完就回到左下角。';
+  clearTimeout(introTimer);
+  const checkIntroEnd = () => {
+    if (version !== introVersion || !rules.open) return;
+    // 不用估算时长截断仍在播放的整段规则。
+    if (currentSpeech) { introTimer=setTimeout(checkIntroEnd,1500); return; }
+    finishIntro();
+  };
+  introTimer = setTimeout(checkIntroEnd,Math.max(40000,introSteps.reduce((n,p)=>n+p.text.length,0)*310));
+  let chars = 0;
+  introSteps.forEach((page,i) => {
+    if (i > 0) introCaptionTimers.push(setTimeout(() => {
+      if (version === introVersion && rules.open && !introHasBoundary) showIntroCaption(i);
+    }, chars * 210 / preference.rate));
+    chars += page.text.length;
+  });
+}
+function startSilentIntro() {
+  pauseIntro();
+  introAuto = false;
+  showIntroCaption(0);
+  const version = introVersion;
+  byId('read-rules').hidden = false;
+  byId('read-rules').textContent = '听星星开场';
+  byId('intro-note').textContent = '正在用字幕讲解。点击按钮，可以尝试开启声音。';
+  let delay = 0;
+  introSteps.forEach((page,i) => {
+    introCaptionTimers.push(setTimeout(() => {
+      if (rules.open && version === introVersion) showIntroCaption(i);
+    },delay));
+    delay += Math.max(8000,page.text.length * 220);
+  });
+  introTimer = setTimeout(() => { if (version === introVersion) finishIntro(); },delay);
+}
+function beginNarration() {
+  pauseIntro();
+  introAuto = true;
+  introHasBoundary = false;
+  const version = introVersion;
+  speakingEnabled = true;
+  voice.textContent = '关闭语音';
+  showIntroCaption(0);
+  const script = introSteps.map(s => s.text).join('\n');
+  const done = () => {
+    if (version !== introVersion || !rules.open) return;
+    clearTimeout(introTimer);
+    clearIntroCaptions();
+    introTimer = setTimeout(finishIntro,1000);
+  };
+  let introStarted = false;
+  const started = say(script,false,done,{
+    onstart:() => { introStarted = true; startIntroVisuals(version); },
+    onboundary: e => {
+      if (version !== introVersion || !rules.open) return;
+      if (!e.charIndex) return;
+      introHasBoundary = true;
+      let offset = 0;
+      for (let i = 0; i < introSteps.length; i++) {
+        offset += introSteps[i].text.length + 1;
+        if (e.charIndex < offset) { if (introStep !== i) showIntroCaption(i); break; }
+      }
+    }
+  });
+  if (!started) { startSilentIntro(); return; }
+  // 播放被浏览器拦截时，只保留一个开场按钮。
+  if (!introStarted) introTimer = setTimeout(() => {
+    if (version !== introVersion || !rules.open || host.classList.contains('talking')) return;
+    byId('read-rules').hidden = false;
+    byId('read-rules').textContent = '听星星开场';
+    byId('intro-note').textContent = '浏览器正在等待一次点击。点一下，星愿就会连贯讲完。';
+  },1800);
+}
+function openIntro() {
+  pauseIntro();
+  if (focusCard) clearTimeout(focusCard.advanceTimer);
+  const before = host.getBoundingClientRect();
+  host.classList.add('morphing');
+  byId('host-stage').append(host);
+  setHostForm('intro');
+  if (!rules.open) rules.showModal();
+  showIntroCaption(0);
+  moveHost(before,750);
+  byId('read-rules').hidden = true;
+  byId('intro-note').textContent = '星愿正在走上舞台…';
+  introTimer = setTimeout(beginNarration,800);
+}
+function finishIntro() {
+  pauseIntro();
+  const before = host.getBoundingClientRect();
+  host.classList.add('morphing');
+  introAuto = false;
+  if (rules.open) rules.close();
+  document.body.append(host);
+  host.dataset.mood = 'idle';
+  dockHost();
+  moveHost(before,850);
+  if (focusCard?.entry && !focusCard.entry.final) schedulePhotoAdvance(focusCard,1200);
+}
+byId('show-rules').onclick = openIntro;
+byId('host-recall').onclick = openIntro;
+byId('skip-rules').onclick = finishIntro;
+rules.oncancel = e => { e.preventDefault(); finishIntro(); };
+byId('read-rules').onclick = beginNarration;
+// 独立的小尺寸透明画布，每秒至多 30 帧，不增加后处理或阴影贴图。
+function createHostRig() {
+  let rr;
+  try {
+    rr = new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
+    rr.setPixelRatio(Math.min(devicePixelRatio,1.25));
+    rr.setSize(300,330,false);
+    rr.setClearColor(0x000000,0);
+    rr.outputEncoding = THREE.sRGBEncoding;
+    rr.toneMapping = THREE.ACESFilmicToneMapping;
+    rr.toneMappingExposure = 1.0;
+    rr.domElement.className = 'host-avatar';
+    rr.domElement.setAttribute('aria-hidden','true');
+    host.querySelector('svg').setAttribute('hidden','');
+    host.prepend(rr.domElement);
+    const world = new THREE.Scene();
+    const cam = new THREE.OrthographicCamera(-1.65,1.65,1.78,-1.85,.1,20);
+    cam.zoom=1.1;cam.updateProjectionMatrix();
+    cam.position.set(.08,.08,6);
+    cam.lookAt(0,0,0);
+    world.add(new THREE.HemisphereLight(0xbce7ff,0x352036,.65));
+    const key = new THREE.DirectionalLight(0xffefd7,1.8);
+    key.position.set(-3,5,5);world.add(key);
+    const rim = new THREE.DirectionalLight(0x6bdaec,1.5);
+    rim.position.set(3,2,-2);world.add(rim);
+    const fill = new THREE.DirectionalLight(0xffc174,.75);
+    fill.position.set(2,-2,3);world.add(fill);
+    const root = new THREE.Group();world.add(root);
+    const gold = new THREE.MeshStandardMaterial({color:0xffb52e,metalness:.38,roughness:.31});
+    const edge = new THREE.MeshStandardMaterial({color:0xe6a34a,metalness:.48,roughness:.32});
+    const satin = new THREE.MeshStandardMaterial({color:0x052c48,metalness:.16,roughness:.52,side:THREE.DoubleSide});
+    const dark = new THREE.MeshBasicMaterial({color:0x060405});
+    const pearl = new THREE.MeshStandardMaterial({color:0xffd891,metalness:.4,roughness:.27});
+    const aqua = new THREE.MeshStandardMaterial({color:0x087d7e,metalness:.3,roughness:.24,emissive:0x052d2c});
+    const face = new THREE.Group();root.add(face);
+    const shape = new THREE.Shape();
+    for(let i=0;i<10;i++) {
+      const a = Math.PI/2 + i*Math.PI/5;
+      const r = i%2 ? .51 : 1.02;
+      const x=Math.cos(a)*r,y=Math.sin(a)*r;
+      if(i===0)shape.moveTo(x,y);else shape.lineTo(x,y);
+    }
+    shape.closePath();
+    // 双曲面星体，中心饱满、边缘收薄，让灯光沿真实曲面滚动。
+    const tips = [];
+    for(let i=0;i<10;i++) {
+      const angle=Math.PI/2+i*Math.PI/5, radius=i%2?.51:1.02;
+      tips.push(new THREE.Vector3(Math.cos(angle)*radius,Math.sin(angle)*radius,0));
+    }
+    const outline=new THREE.CatmullRomCurve3(tips,true,'catmullrom',.18);
+    const segments=100, rings=12, vertices=[], front=[];
+    vertices.push(0,0,.295);
+    for(let ring=1;ring<=rings;ring++) {
+      const r=ring/rings;
+      for(let j=0;j<segments;j++) {
+        const v=outline.getPoint(j/segments);
+        vertices.push(v.x*r,v.y*r,.015+.28*Math.pow(1-r*r,.75));
+      }
+    }
+    for(let j=0;j<segments;j++)front.push(0,1+j,1+(j+1)%segments);
+    for(let ring=1;ring<rings;ring++)for(let j=0;j<segments;j++) {
+      const a=1+(ring-1)*segments+j, an=1+(ring-1)*segments+(j+1)%segments;
+      const b=1+ring*segments+j, bn=1+ring*segments+(j+1)%segments;
+      front.push(a,b,an,b,bn,an);
+    }
+    const offset=vertices.length/3;
+    for(let i=0;i<offset;i++)vertices.push(vertices[i*3],vertices[i*3+1],-.015-(vertices[i*3+2]-.015)*.8);
+    const back=[];
+    for(let i=0;i<front.length;i+=3)back.push(front[i]+offset,front[i+2]+offset,front[i+1]+offset);
+    const side=[];
+    for(let j=0;j<segments;j++) {
+      const a=1+(rings-1)*segments+j,b=1+(rings-1)*segments+(j+1)%segments;
+      side.push(a,a+offset,b,b,a+offset,b+offset);
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    geo.setIndex([...front,...back,...side]);
+    geo.addGroup(0,front.length,0);geo.addGroup(front.length,back.length+side.length,1);
+    geo.computeVertexNormals();
+    const body=new THREE.Mesh(geo,[gold,edge]);root.add(body);
+    face.position.z=.12;
+    const gear = new THREE.Group();root.add(gear);
+    const capeShape = new THREE.Shape();
+    capeShape.moveTo(-.55,.14);capeShape.quadraticCurveTo(-1.01,-.4,-.96,-1.07);
+    capeShape.quadraticCurveTo(-.6,-.93,-.36,-1.15);
+    capeShape.quadraticCurveTo(0,-1,.36,-1.15);
+    capeShape.quadraticCurveTo(.6,-.93,.96,-1.07);
+    capeShape.quadraticCurveTo(1.01,-.4,.55,.14);capeShape.closePath();
+    const cape = new THREE.Mesh(new THREE.ExtrudeGeometry(capeShape,{depth:.035,bevelEnabled:true,bevelSize:.018,bevelThickness:.015,bevelSegments:2,steps:1}),satin);
+    cape.position.z=-.36;gear.add(cape);
+    function ball(parent,mat,x,y,z,r,sx=1,sy=1,sz=1) {
+      const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),mat);
+      m.position.set(x,y,z);m.scale.set(sx,sy,sz);parent.add(m);return m;
+    }
+    function tube(parent,points,r,mat) {
+      const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+      const m=new THREE.Mesh(new THREE.TubeGeometry(curve,12,r,8,false),mat);
+      parent.add(m);return m;
+    }
+    tube(gear,[[-.55,.1,-.3],[-.91,-.7,-.28],[-.94,-1.06,-.28]],.013,pearl);
+    tube(gear,[[.55,.1,-.3],[.91,-.7,-.28],[.94,-1.06,-.28]],.013,pearl);
+    const eyes=[];
+    for(const x of [-.23,.23]) {
+      const eye=new THREE.Group();eye.position.set(x,.06,.18);face.add(eye);
+      ball(eye,dark,0,0,0,.062,1,1.38,.85);
+      ball(eye,new THREE.MeshBasicMaterial({color:0xfffbea}),-.017,.025,.045,.017);
+      eyes.push(eye);
+      tube(face,[[x-.06,.24,.17],[x,.26,.19],[x+.055,.235,.18]],.011,edge);
+      ball(face,new THREE.MeshStandardMaterial({color:0xf28670,roughness:.7,transparent:true,opacity:.58}),x*1.6,-.09,.18,.085,1,.48,.2);
+    }
+    // 弧形笑口适度张开，保留嘴角与舌尖，避免圆洞式的机械缩放。
+    const lips = new THREE.MeshBasicMaterial({color:0x190b08});
+    const smile = tube(face,[[-.078,0,0],[0,-.025,.009],[.078,0,0]],.009,lips);
+    smile.position.set(0,-.13,.235);
+    const mouthShape = new THREE.Shape();
+    mouthShape.moveTo(-.078,0);
+    mouthShape.quadraticCurveTo(0,-.028,.078,0);
+    mouthShape.quadraticCurveTo(0,-.12,-.078,0);
+    mouthShape.closePath();
+    const speakingMouth = new THREE.Group();
+    speakingMouth.position.set(0,-.13,.25);
+    face.add(speakingMouth);
+    speakingMouth.add(new THREE.Mesh(new THREE.ShapeGeometry(mouthShape,16),lips));
+    ball(speakingMouth,new THREE.MeshBasicMaterial({color:0x8a3238}),0,-.046,.003,.024,1,.36,.08);
+    speakingMouth.visible=false;
+    const arms=[];
+    for(const sign of [-1,1]) {
+      const arm=new THREE.Group();arm.position.set(sign*.57,-.23,-.02);root.add(arm);
+      tube(arm,[[0,0,0],[sign*.15,-.1,.03],[sign*.27,-.12,.14]],.041,gold);
+      ball(arm,pearl,sign*.27,-.12,.14,.072,1,.94,.9);arms.push(arm);
+    }
+    const mic = new THREE.Group();mic.position.set(.27,-.1,.19);mic.rotation.z=-.2;arms[1].add(mic);
+    const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.027,.028,.22,12),satin);shaft.position.y=.05;mic.add(shaft);
+    const grille = ball(mic,pearl,0,.205,0,.064,1,1.4,.9);
+    for(const y of [.17,.205,.24]) {
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(.055,.004,5,16),edge);
+      ring.rotation.x=Math.PI/2;ring.position.y=y;mic.add(ring);
+    }
+    const crownShape=new THREE.Shape();
+    [[-.28,0],[-.34,.23],[-.15,.12],[0,.37],[.15,.12],[.34,.23],[.28,0]].forEach(([x,y],i)=>i?crownShape.lineTo(x,y):crownShape.moveTo(x,y));
+    crownShape.closePath();
+    const crown=new THREE.Mesh(new THREE.ExtrudeGeometry(crownShape,{depth:.08,bevelEnabled:true,bevelSize:.02,bevelThickness:.02,bevelSegments:2,steps:1}),pearl);
+    crown.position.set(0,1.04,-.08);gear.add(crown);
+    ball(gear,aqua,0,1.21,.05,.06,.65,1,.5);
+    for(const sign of [-1,1]) {
+      ball(gear,satin,sign*.24,-1.02,.07,.115,1.3,.65,1.7);
+      const bow=new THREE.Shape();
+      bow.moveTo(0,0);bow.lineTo(sign*.17,.1);bow.lineTo(sign*.17,-.1);bow.closePath();
+      const bm=new THREE.Mesh(new THREE.ExtrudeGeometry(bow,{depth:.035,bevelEnabled:true,bevelSize:.007,bevelThickness:.008,bevelSegments:1,steps:1}),satin);
+      bm.position.set(0,-.43,.26);gear.add(bm);
+    }
+    ball(gear,aqua,0,-.43,.32,.044);
+    const aura=new THREE.Group();world.add(aura);
+    const haloMaterial=new THREE.MeshBasicMaterial({color:0xf5d79b,transparent:true,opacity:.28});
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1.32,.006,5,80),haloMaterial);
+    ring.position.set(0,.07,-.6);aura.add(ring);
+    for(let i=0;i<24;i++) {
+      const a=i/24*Math.PI*2;
+      ball(aura,haloMaterial,Math.cos(a)*1.4,.07+Math.sin(a)*1.4,-.6,.013);
+    }
+    const ground = new THREE.Mesh(new THREE.TorusGeometry(.85,.01,6,64),haloMaterial);
+    ground.rotation.x=1.3;ground.position.set(0,-1.25,-.05);aura.add(ground);
+    let last=-1, talkBlend=0, mouthOpen=0;
+    const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+    const look={x:0,y:0};
+    addEventListener('pointermove',e=>{look.x=e.clientX/innerWidth-.5;look.y=.5-e.clientY/innerHeight},{passive:true});
+    rr.domElement.addEventListener('webglcontextlost',e=>{
+      e.preventDefault();rr.domElement.hidden=true;host.querySelector('svg').removeAttribute('hidden');
+    });
+    return {
+      render(t) {
+        if(document.hidden||rr.domElement.hidden||t-last<(host.dataset.form==='dock'?.064:.032))return;
+        last=t;
+        const reduced=reducedMotion.matches;
+        const active=host.dataset.form!=='dock';
+        gear.visible=aura.visible=active;mic.visible=active;
+        root.position.y=reduced?0:Math.sin(t*1.6)*.035;
+        root.rotation.y=reduced?.12:.19+Math.sin(t*.6)*.15+look.x*.13;
+        root.rotation.z=reduced?0:Math.sin(t*.9)*.018;
+        const talking=host.classList.contains('talking');
+        talkBlend += ((talking?1:0)-talkBlend)*.16;
+        root.rotation.x=reduced?0:look.y*.06 + talkBlend*(Math.sin(t*2.1)*.012+Math.sin(t*4.6)*.006);
+        const blink=t%5.1<.12?.07:1;
+        eyes.forEach(eye=>{eye.scale.y=reduced?1:blink;eye.children[0].position.x=look.x*.018;});
+        arms[0].rotation.z=reduced?0:Math.sin(t*1.9)*.08;
+        arms[1].rotation.z=reduced?0:(active?.38:0)+Math.sin(t*2.5)*.13;
+        cape.rotation.y=reduced?0:Math.sin(t*.9)*.025;
+        smile.scale.x=1+(reduced?0:talkBlend*Math.sin(t*3.2)*.012);
+        smile.scale.y=1+(reduced?0:talkBlend*Math.sin(t*4.1)*.08);
+        const syllable=.5+.5*Math.sin(t*7.2+.4*Math.sin(t*3.1));
+        const targetOpen=reduced?0:talkBlend*(.18+.82*syllable);
+        mouthOpen+=(targetOpen-mouthOpen)*.32;
+        speakingMouth.visible=mouthOpen>.045;
+        speakingMouth.scale.set(1+mouthOpen*.025,Math.max(.001,mouthOpen),1);
+        face.rotation.z=host.dataset.mood==='sad'?-.045:0;
+        aura.rotation.z=reduced?0:Math.sin(t*.2)*.03;
+        rr.render(world,cam);
+      }
+    };
+  } catch(e) {
+    rr?.dispose();
+    if(rr?.domElement)rr.domElement.remove();
+    host.querySelector('svg').removeAttribute('hidden');
+    return null;
+  }
+}
+const hostRig=createHostRig();
+function renderHost(t) { hostRig?.render(t); }
+
+const voiceKey = 'blingbling.voice.v1';
+let preference = { name: '', rate: .95 };
+try {
+  const saved = JSON.parse(localStorage.getItem(voiceKey));
+  if (saved && typeof saved.name === 'string' && saved.rate >= .75 && saved.rate <= 1.2) preference = saved;
+} catch {}
+function chineseVoices() {
+  return (synth?.getVoices() || []).filter(v => /^zh([-_]|$)/i.test(v.lang));
+}
+function pickVoice(list, name) {
+  return list.find(v => v.name === name)
+    || list.find(v => /晓晓|xiaoxiao|晓伊|xiaoyi/i.test(v.name))
+    || list.find(v => v.localService && /yaoyao|瑶瑶/i.test(v.name))
+    || list.find(v => v.localService && /^zh[-_]CN/i.test(v.lang))
+    || list.find(v => v.localService);
+}
+let speakingEnabled = false;
+function say(text, preview = false, onComplete = null, events = {}) {
+  if (!preview && !speakingEnabled) return false;
+  const selected = pickVoice(chineseVoices(), preference.name);
+  if (!selected) {
+    voice.textContent = '暂无中文语音';
+    speakingEnabled = false;
+    return false;
+  }
+  // 自动播报不互相 cancel，最多保留一条后续内容，不积压长队列。
+  if (currentSpeech) {
+    if (currentSpeech.text === text && !onComplete) return true;
+    nextSpeech = { text, preview, onComplete, events };
+    return true;
+  }
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = selected.lang;
+  utterance.rate = preference.rate;
+  utterance.voice = selected;
+  const speechId = ++hostSpeech;
+  const job = { text, timer:null, started:false };
+  currentSpeech = job;
+  function isCurrent() { return speechId === hostSpeech && currentSpeech === job; }
+  function complete(failed = false, error = '') {
+    if (!isCurrent()) return;
+    clearTimeout(job.timer);
+    const pending = nextSpeech;
+    currentSpeech = nextSpeech = null;
+    host.classList.remove('talking');
+    if (failed) {
+      hostSpeech++;
+      synth.cancel();
+      speakingEnabled = false;
+      voice.textContent = '语音失败，重试';
+    }
+    if (failed && rules.open) {
+      clearTimeout(introTimer);
+      clearIntroCaptions();
+      byId('read-rules').hidden = false;
+      byId('read-rules').textContent = '听星星开场';
+      byId('intro-note').textContent = error === 'not-allowed'
+        ? '浏览器需要一次点击才能出声，点一下让星愿继续。'
+        : '语音暂未播放，点一下重试；也可以直接跳过介绍。';
+    } else if (onComplete) {
+      onComplete();
+    } else if (!preview && !pending) {
+      scheduleHostDock();
+    }
+    // 完成回调若已进入新场景并开始播报，旧的待播内容直接作废。
+    if (!currentSpeech && pending) {
+      if (!say(pending.text,pending.preview,pending.onComplete,pending.events)) pending.onComplete?.();
+    }
+  }
+  function watchSpeech() {
+    if (!isCurrent()) return;
+    if (!job.started) { complete(true,'not-started'); return; }
+    if (!synth.speaking && !synth.pending && !synth.paused) { complete(); return; }
+    job.timer = setTimeout(watchSpeech,1000);
+  }
+  utterance.onstart = () => {
+    if (!isCurrent()) return;
+    job.started = true;
+    host.classList.add('talking');
+    byId('host-caption').textContent = text;
+    events.onstart?.();
+    if (!preview && !rules.open) scheduleHostDock(Math.max(15000,text.length*250));
+  };
+  utterance.onboundary = e => { if (isCurrent()) events.onboundary?.(e); };
+  utterance.onend = () => complete();
+  utterance.onerror = e => complete(true,e.error);
+  job.timer = setTimeout(watchSpeech,2500);
+  try { synth.speak(utterance); }
+  catch { complete(true,'unavailable'); }
+  return true;
+}
+if (!synth || !window.SpeechSynthesisUtterance) {
+  voice.disabled = true;
+  voice.textContent = '语音不可用';
+  byId('repeat').hidden = true;
+}
+function enableVoice(on) {
+  speakingEnabled = on;
+  voice.textContent = on ? '关闭语音' : '开启语音';
+  if (!on) {
+    stopSpeaking();
+    if (rules.open) { pauseIntro(); startSilentIntro(); }
+    else dockHost();
+  }
+  else if (rules.open) beginNarration();
+  else if (!challenge.hidden) readTask();
+  else say('十周年快乐！来，挑一个喜欢的礼盒吧。');
+}
+voice.onclick = () => enableVoice(!speakingEnabled);
+byId('repeat').onclick = () => { stopSpeaking(); enableVoice(true); };
+window.addEventListener('pagehide', () => {
+  pauseIntro();
+  clearTimeout(hostDockTimer);
+});
+
+const quizKey = 'blingbling.questions.v1';
+const photoId = i => String(i + 1).padStart(2,'0');
+let originals = {}, overrides = {}, loaded = false;
+try { overrides = JSON.parse(localStorage.getItem(quizKey) || '{}') || {}; } catch {}
+function questionFor(i) {
+  if (SPECIAL_CARDS[photoId(i)]) return null;
+  const id = photoId(i), pair = overrides[id] || originals[id];
+  return Array.isArray(pair) && pair.length >= 2 && pair.slice(0,2).every(x => typeof x === 'string' && x.trim()) ? pair : null;
+}
+async function loadQuestions() {
+  try {
+    const response = await fetch('photos/questions.json', {cache:'no-store'});
+    if (response.ok) originals = await response.json() || {};
+  } catch { /* 没有本地题库时保留情侣挑战 */ }
+  loaded = true;
+  refreshTools();
+  updateHint();
+}
+const selector = byId('photo-id');
+PHOTO_PATHS.forEach((_,i) => selector.add(new Option('照片 ' + photoId(i), i)));
+function fillEditor() {
+  const i = Number(selector.value);
+  byId('edit-photo').src = PHOTO_PATHS[i];
+  const pair = questionFor(i);
+  byId('question').value = pair?.[0] || '';
+  byId('solutions').value = pair?.[1] || '';
+  byId('edit-hint').value = pair?.[2] || '';
+  const special = SPECIAL_CARDS[photoId(i)];
+  for (const id of ['question','solutions','edit-hint']) byId(id).disabled = !!special;
+  byId('edit-form').querySelector('[type=submit]').disabled = !!special;
+  byId('restore-question').disabled = !!special;
+  if (special) byId('question').value = special.text;
+  byId('edit-note').textContent = special ? '这是一张特殊卡，不需要回答问题。' : '修改仅保存在当前浏览器。切换照片前请先保存。';
+}
+selector.onchange = fillEditor;
+byId('edit-questions').onclick = () => {
+  if (!loaded || drawAnim || shuffle || focusCard) return;
+  stopSpeaking();
+  fillEditor();
+  editor.showModal();
+};
+byId('close-editor').onclick = () => editor.close();
+function saveQuestion(pair) {
+  const id = photoId(Number(selector.value));
+  const next = {...overrides};
+  if (pair) next[id] = pair;
+  else delete next[id];
+  try {
+    localStorage.setItem(quizKey, JSON.stringify(next));
+    overrides = next;
+    fillEditor();
+    byId('edit-note').textContent = pair ? '已保存照片 ' + id + ' 的问题和答案。' : '已恢复原题。';
+  } catch { byId('edit-note').textContent = '保存失败，请检查浏览器存储权限。'; }
+}
+byId('restore-question').onclick = () => saveQuestion(null);
+const normalizeAnswer = s => s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\uFE0F]/gu,'');
+byId('edit-form').onsubmit = e => {
+  e.preventDefault();
+  const q = byId('question').value.trim();
+  const keys = byId('solutions').value.split(/[|｜]/).map(s => s.trim()).filter(normalizeAnswer);
+  if (!q || !keys.length) { byId('edit-note').textContent = '请写下问题和有效答案。'; return; }
+  saveQuestion([q,keys.join('|'),byId('edit-hint').value.trim()]);
+};
+function readTask() {
+  if (!challenge.hidden && loaded) hostMessage(byId('task-text').textContent,'expect');
+}
+byId('show-hint').onclick = () => {
+  const entry = pendingTask(), pair = entry && questionFor(entry.photo);
+  if (!pair?.[2]) return;
+  byId('question-hint').textContent = pair[2];
+  byId('question-hint').hidden = false;
+  byId('show-hint').hidden = true;
+};
+let displayedTask = null;
+function renderTask(entry) {
+  challenge.hidden = !entry || !!(focusCard || drawAnim);
+  if (challenge.hidden) { displayedTask = null; return; }
+  const pair = questionFor(entry.photo);
+  const special = SPECIAL_CARDS[photoId(entry.photo)];
+  const photo = byId('quiz-photo');
+  quiz.hidden = !pair;
+  photo.hidden = false;
+  byId('swap-task').hidden = true;
+  byId('complete').hidden = !loaded || !!pair;
+  byId('complete').textContent = special?.kind === 'action' || !special ? '完成了，解锁下一抽' : '继续选礼盒';
+  byId('task-label').textContent = pair ? '✦　回忆问答 · 答对加 50 元，答错减 50 元　✦'
+    : special?.kind === 'deduct' ? '✦　奖金池 −10 元　✦' : special?.kind === 'free' ? '✦　免费机会　✦' : '✦　情侣小挑战　✦';
+  byId('task-text').textContent = !loaded ? '正在翻开回忆…' : pair ? pair[0] : special?.text || CHALLENGES[entry.task];
+  if (loaded && !pair && !special) {
+    byId('task-text').textContent = '这张照片的题目尚未准备好，本次免答，按原奖金池继续。';
+    byId('complete').textContent = '免答，继续';
+  }
+  if (entry !== displayedTask && loaded) {
+    displayedTask = entry;
+    answer.value = feedback.textContent = '';
+    photo.src = PHOTO_PATHS[entry.photo];
+    byId('question-hint').hidden = true;
+    byId('show-hint').hidden = !pair?.[2];
+    readTask();
+  }
+}
+quiz.onsubmit = e => {
+  e.preventDefault();
+  const entry = pendingTask();
+  if (!entry || challenge.hidden || !loaded) return;
+  const pair = questionFor(entry.photo);
+  if (!pair) return;
+  const value = normalizeAnswer(answer.value);
+  if (!value) return;
+  if (photoId(entry.photo) === '17' && !/^\d{1,2}\.\d{1,2}$/.test(answer.value.trim())) {
+    feedback.textContent = '请按 M.D 格式输入，例如 1.02。格式错误不扣奖金。';
+    return;
+  }
+  const correct = pair[1].split('|').some(key => normalizeAnswer(key) === value);
+  resolveTask(false, true, correct);
+};
+function loadRound() {
+  try {
+    const raw = localStorage.getItem(roundKey);
+    if (raw) {
+      const data = JSON.parse(raw);
+      if (!data || !Array.isArray(data.contents) || data.contents.length !== BOX_N
+        || new Set(data.contents).size !== BOX_N
+        || !data.contents.every(v => Number.isInteger(v) && v >= 0 && v < BOX_N)
+        || !Array.isArray(data.results) || data.results.length > DRAW_LIMIT
+        || !data.results.every((r,i) => Number.isInteger(r.box) && r.box >= 0 && r.box < BOX_N
+          && !data.results.slice(0,i).some(p => p.box === r.box)
+          && typeof r.done === 'boolean'
+          && (r.final === true ? data.contents[r.box] === PHOTO_PATHS.length && i === data.results.length - 1
+            : r.photo === data.contents[r.box] && r.photo < PHOTO_PATHS.length
+              && ['question','free','action','deduct'].includes(r.kind)
+              && (r.done || i === data.results.length - 1))
+          && (r.correct === undefined || typeof r.correct === 'boolean')
+          && (!r.final || r.done))) throw Error('Invalid round');
+      return data;
+    }
+  } catch {
+    warning.hidden = false;
+  }
+  const contents = Array.from({length:BOX_N}, (_,i) => i);
+  for (let i = contents.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [contents[i],contents[j]] = [contents[j],contents[i]];
+  }
+  const fresh = { contents, results:[] };
+  try { localStorage.setItem(roundKey,JSON.stringify(fresh)); } catch { warning.hidden = false; }
+  return fresh;
+}
+function saveRound() {
+  try {
+    localStorage.setItem(roundKey, JSON.stringify(round));
+    warning.hidden = true;
+  } catch { warning.hidden = false; }
+}
+function finished() {
+  return anniversary && (!!results.at(-1)?.final || results.length >= DRAW_LIMIT && !!results.at(-1)?.done);
+}
+function pendingTask() {
+  const last = results.at(-1);
+  return anniversary && last && !last.final && !last.done ? last : null;
+}
+function canDraw() {
+  return !anniversary || (!finished() && !pendingTask() && results.length < DRAW_LIMIT);
+}
+function pickUnused(items, field) {
+  const ids = items.map((_, i) => i).filter(i => !results.some(r => r[field] === i));
+  return ids[Math.floor(Math.random() * ids.length)];
+}
+function nextGift(box) {
+  const photo = round.contents[box.idx];
+  if (photo === PHOTO_PATHS.length) return {box:box.idx,final:true,done:true};
+  const kind = SPECIAL_CARDS[photoId(photo)]?.kind || 'question';
+  return { box:box.idx, photo, kind, task:0, done:kind === 'free' || kind === 'deduct' };
+}
+function poolAmount() {
+  return results.reduce((sum,r) => Math.max(0,sum + (r.kind === 'deduct' ? -10
+    : r.kind === 'question' && typeof r.correct === 'boolean' ? r.correct ? 50 : -50 : 0)),100);
+}
+function resolveTask(swap, answered = false, correct = false) {
+  const entry = pendingTask();
+  if (!loaded || swap || !entry || focusCard || drawAnim || shuffle || !!questionFor(entry.photo) !== answered) return;
+  entry.done = true;
+  stopSpeaking(); // 主动提交后立即反馈，不继续读已经回答过的题。
+  if (answered) entry.correct = correct;
+  saveRound();
+  if (!swap && Input.state === 'tree') enterScatter();
+  refreshTools();
+  updateHint();
+  const verdict = answered ? correct ? '答对啦，奖金池增加五十元！' : '这次没答对，奖金池扣除五十元。'
+    : entry.kind === 'action' ? '挑战完成！' : '';
+  const ending = finished() ? '十次机会已用完，本轮没有抽中奖。'
+    : '已解锁第 ' + (results.length + 1) + ' 抽，继续选礼盒吧。';
+  updateHint(finished() ? undefined : verdict + ending);
+  const spoken = finished() ? (answered ? correct ? '答对，加五十。' : '答错，扣五十。' : '') + '十次用完，本轮未中奖。'
+    : answered ? variedLine(correct?'correct':'wrong') : variedLine('done');
+  hostMessage(spoken,finished() ? 'sad' : answered && !correct ? 'sad' : 'happy');
+}
+document.getElementById('swap-task').onclick = () => resolveTask(true);
+document.getElementById('complete').onclick = () => resolveTask(false);
+const starButtons = Array.from({ length: DRAW_LIMIT }, (_, i) => {
+  const btn = document.createElement('button');
+  btn.onclick = () => reviewGift(i);
+  stars.append(btn);
+  return btn;
+});
+function renderJourney() {
+  journey.hidden = !anniversary;
+  const pending = pendingTask();
+  renderTask(pending);
+  byId('edit-questions').hidden = anniversary;
+  byId('edit-questions').disabled = !loaded || !!shuffle;
+  modeBtn.textContent = anniversary ? '自由抽取' : '十周年模式';
+  resetBtn.hidden = anniversary || !results.length;
+  if (!anniversary) return;
+  const count = results.length;
+  const viewed = focusCard?.entry;
+  document.getElementById('journey-title').textContent = viewed && !viewed.final
+    ? '第 ' + (results.indexOf(viewed) + 1) + ' 抽 · 回忆照片'
+    : finished() ? results.at(-1)?.final ? '十周年大奖已揭晓' : '本轮未中奖' : '相爱十年 · 幸运抽奖';
+  stars.style.setProperty('--lit', Math.max(0, count - 1) / (DRAW_LIMIT - 1) * 100 + '%');
+  starButtons.forEach((btn, i) => {
+    const lit = i < count;
+    btn.disabled = !lit || !!(shuffle || drawAnim || focusCard);
+    const won = results[i]?.final;
+    btn.className = won ? 'lit winner' : lit ? 'lit' : i === count && canDraw() ? 'next' : '';
+    btn.textContent = won ? '♥' : lit ? '★' : finished() ? '·' : '☆';
+    btn.title = lit ? '回看第 ' + (i + 1) + ' 抽' : finished() ? '本轮已结束' : '第 ' + (i + 1) + ' 抽尚未开启';
+    btn.setAttribute('aria-label', btn.title);
+  });
+  document.getElementById('heart-total').textContent = (finished() ? results.at(-1)?.final ? '中奖奖金 ¥' : '本轮奖金池 ¥' : '奖金池 ¥') + poolAmount();
+  byId('progress-separator').hidden = byId('remain').hidden = finished();
+  document.getElementById('remain').textContent = results.at(-1)?.final ? '第 ' + count + ' 抽中奖 · 本轮结束'
+    : finished() ? '十次已用完 · 本轮未中奖'
+    : pending ? (questionFor(pending.photo) ? '已抽 ' + count + '/10 · 答题结算后继续' : '已抽 ' + count + '/10 · ' + (pending.kind === 'action' ? '完成动作继续' : '免费续抽'))
+    : !count ? '首抽免费 · 最多 10 抽，中即止'
+    : '已解锁第 ' + (count + 1) + ' 抽 · 可抽 1 次';
+}
+function showLetter(box, entry) {
+  focusCard = { box, entry, returnState: Input.state };
+  Input.setState('focus');
+  document.getElementById('final-gift').textContent = '最终奖金 ¥' + poolAmount() + (ANNIVERSARY_PRIZE ? '\n' + ANNIVERSARY_PRIZE : '');
+  document.getElementById('win-text').textContent = '✦　第 ' + results.length + ' 抽，抽中终极大奖！　✦';
+  letter.hidden = false;
+  hostMessage('恭喜你，抽中了终极大奖！最终奖金为' + poolAmount() + '元。十周年快乐！' + ANNIVERSARY_PRIZE,'happy');
+  document.getElementById('letter-close').focus();
+}
+function reviewGift(i) {
+  if (!anniversary || !results[i] || drawAnim || focusCard || shuffle || dragging) return;
+  const entry = results[i];
+  if (entry.final) { showLetter(null, entry); return; }
+  const card = getCard(entry.photo);
+  card.position.copy(FOCUS_POS);
+  card.scale.setScalar(2.2);
+  card.lookAt(camera.position);
+  card.visible = true;
+  focusCard = { box: null, card, entry, returnState: Input.state };
+  Input.setState('focus');
+}
+document.getElementById('letter-close').onclick = dismissFocus;
+letter.onclick = e => { if (e.target === letter) dismissFocus(); };
+modeBtn.onclick = () => {
+  if (shuffle || drawAnim || focusCard || dragging) return;
+  anniversary = !anniversary;
+  stopSpeaking();
+  refreshTools();
+  updateHint();
+};
+resetBtn.onclick = () => {
+  if (anniversary || drawAnim || focusCard || shuffle) return;
+  if (!confirm('清空本轮十周年的全部记录，重新获得 10 次机会？此操作无法撤销。')) return;
+  results.length = 0;
+  const contents = Array.from({length:BOX_N},(_,i)=>i);
+  for (let i=contents.length-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [contents[i],contents[j]]=[contents[j],contents[i]];
+  }
+  round.contents = contents;
+  saveRound();
+  anniversary = true;
+  refreshTools();
+  updateHint();
+};
+
 function startDraw(box) {
-  if (drawAnim || focusCard || Input.state !== 'scatter') return;
+  if (editor.open || rules.open) return;
+  if (drawAnim || focusCard || shuffle || !canDraw() || Input.state !== 'scatter') return;
+  if (anniversary && results.some(r=>r.box === box.idx)) {
+    hostMessage(variedLine('duplicate'),'sad');
+    updateHint('这个盒子已经打开过了 · 请选择其他礼盒，不扣次数');
+    return;
+  }
   scene.attach(box.group);             // 转世界坐标系，开始飞行动画
+  stopSpeaking();
   drawAnim = { phase: 'flyIn', t: 0, box, from: box.group.position.clone() };
+  if (anniversary) drawAnim.entry = nextGift(box);
+  hostMessage(variedLine('opening'),'expect');
+  refreshTools();
   updateHint('摇晃礼盒中……');
 }
 
-function dismissFocus() {
+function schedulePhotoAdvance(viewed, delay = 1200) {
+  if (focusCard !== viewed) return;
+  clearTimeout(viewed.advanceTimer);
+  viewed.advanceTimer = setTimeout(() => {
+    if (focusCard === viewed) dismissFocus('auto');
+  },delay);
+}
+function presentPhotoResult() {
+  const viewed = focusCard;
+  if (!viewed?.entry) return;
+  const since = performance.now();
+  const kind = viewed.entry.kind;
+  const lastDraw = results.length >= DRAW_LIMIT;
+  const text = lastDraw && kind==='free' ? '最后一盒的回忆，收好啦。'
+    : lastDraw && kind==='deduct' ? '奖金池减十元，十次机会用完啦。'
+    : variedLine(kind==='free'?'free':kind==='deduct'?'deduct':kind==='action'?'action':'memory');
+  updateHint('点击或握拳 1 秒继续 · 播报结束后自动衔接');
+  const advance = () => schedulePhotoAdvance(viewed,Math.max(0,1200-(performance.now()-since)));
+  if (!hostMessage(text,kind==='free'?'happy':'expect',advance)) advance();
+}
+function dismissFocus(reason) {
   if (!focusCard) return;
-  const { box, card } = focusCard;
+  clearTimeout(focusCard.advanceTimer);
+  if (reason !== 'auto') stopSpeaking();
+  holdToClose(false);
+  const { box, card, returnState } = focusCard;
+  letter.hidden = true;
   if (focusCard.video) hidePrize();
   else if (card) card.visible = false;
   // 盲盒复位：留在场景坐标系，重新过渡回公转轨道
-  box.group.scale.setScalar(1);
-  box.group.visible = true;
-  box.group.rotation.set(0, 0, 0);
-  box.fromPos = box.group.position.clone();
-  box.blend = 0;
+  if (box) {
+    box.group.scale.setScalar(1);
+    box.group.visible = true;
+    box.group.rotation.set(0, 0, 0);
+    box.fromPos = box.group.position.clone();
+    box.blend = 0;
+  }
   focusCard = null;
-  Input.setState('scatter');
+  Input.setState(returnState || 'scatter');
 }
 
 // ---------- 终极大奖：视频浮层 ----------
@@ -1293,6 +2737,51 @@ let dragging = false, prevX = 0, prevY = 0, moved = 0;
 let rotY = 0, rotX = 0, autoRot = 0;
 const raycaster = new THREE.Raycaster();
 const mouseNDC = new THREE.Vector2();
+const toolsEl = document.getElementById('tools');
+const shuffleBtn = document.getElementById('shuffle');
+function refreshTools() {
+  document.body.classList.toggle('focusing', !!focusCard);
+  toolsEl.hidden = !!(drawAnim || focusCard);
+  shuffleBtn.hidden = Input.state !== 'scatter' || !canDraw();
+  modeBtn.disabled = resetBtn.disabled = shuffleBtn.disabled = !!shuffle;
+  renderJourney();
+  for (const b of boxes) {
+    if (!b.openedMat) {
+      b.baseMat = b.cube.material;
+      b.openedMat = b.baseMat.clone();
+      b.openedMat.color.setHex(0x516875);
+      b.openedMat.emissive.setHex(0x000000);
+    }
+    const opened = anniversary && results.some(r=>r.box === b.idx);
+    const skin = anniversary ? boxSkins[b.idx % 3].mat : b.baseMat;
+    b.cube.material = opened ? b.openedMat : skin;
+    b.group.children[1].visible = !opened;
+  }
+}
+function shuffleGifts() {
+  if (Input.state !== 'scatter' || drawAnim || focusCard || shuffle || !canDraw()) return;
+  const choices = boxes.filter(b => b.idx !== frontBoxIdx);
+  const next = choices[Math.floor(Math.random() * choices.length)];
+  const turn = Math.PI * 2;
+  const delta = THREE.MathUtils.euclideanModulo(Math.PI / 2 - next.phase - orbitSpin, turn);
+  shuffle = { from: orbitSpin, distance: delta < Math.PI ? delta + turn : delta, t: 0 };
+  frontBoxIdx = -1;
+  refreshTools();
+  updateHint('礼盒转动中 · 不消耗抽奖机会');
+}
+shuffleBtn.onclick = shuffleGifts;
+for (const el of [toolsEl, stars, letter, challenge, editor, byId('sound'), rules]) {
+  el.addEventListener('mousedown', e => e.stopPropagation());
+  el.addEventListener('mouseup', e => { if (!dragging) e.stopPropagation(); });
+}
+addEventListener('keydown', e => {
+  if (rules.open || editor.open || e.target === answer) return;
+  if (e.code === 'Space' && !e.repeat && !e.target.closest?.('button')) {
+    e.preventDefault();
+    shuffleGifts();
+  }
+  if (e.key === 'Escape') dismissFocus();
+});
 
 function hitBox(x, y) {
   mouseNDC.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
@@ -1302,8 +2791,9 @@ function hitBox(x, y) {
 }
 
 addEventListener('mousedown', e => {
-  if (prizeOpen) return;                                // 视频浮层打开时，交给浮层自己处理
+  if (rules.open || editor.open || prizeOpen || drawAnim || shuffle) return;
   if (Input.state === 'focus') { moved = 0; return; }   // 放大态：等待点击退出
+  if (pendingTask()) return;
   if (Input.state === 'scatter') {
     const box = hitBox(e.clientX, e.clientY);
     if (box) { startDraw(box); return; }                // 点中盲盒：抽卡
@@ -1334,12 +2824,22 @@ const hintEl = document.getElementById('hint');
 function updateHint(text) {
   if (text) { hintEl.textContent = text; return; }
   const map = {
-    tree: '合拢态 · 松开鼠标爆开',
-    scatter: '散开态 · 按住聚合成树 · 点击盲盒或捏合 抽卡（正前方的会亮起）',
-    focus: '照片放大态 · 点击任意处返回'
+    tree: '张开手掌或单击展开礼盒 · 拖拽旋转',
+    scatter: '食指瞄准礼盒，亮圈后捏合 · 也可点击 · 比 V 或按空格换一批',
+    focus: '握拳 1 秒或点击画面返回'
   };
   hintEl.textContent = map[Input.state];
+  if (finished() && !focusCard) hintEl.textContent = results.at(-1)?.final
+    ? '点爱心重读纪念信，点星星回看照片'
+    : '点星星回看照片';
+  if (pendingTask()) hintEl.textContent = focusCard
+    ? '握拳 1 秒或点击画面，继续挑战'
+    : '完成挑战，解锁第 ' + (results.length + 1) + ' 抽';
 }
+refreshTools();
+updateHint();
+loadQuestions();
+openIntro();
 
 // ============================================================
 // 动画循环
@@ -1352,7 +2852,7 @@ function animate() {
   const dt = 0.016;
   time += dt;
 
-  const collapsed = Input.state === 'tree';
+  const collapsed = Input.state === 'tree' || focusCard?.returnState === 'tree';
 
   // ---- 粒子：合拢/散开 = 两组坐标间的阻尼插值（参考项目的动效形式）----
   for (let i = 0; i < PARTICLE_N; i++) {
@@ -1385,7 +2885,15 @@ function animate() {
   });
 
   // ---- 盲盒：合拢回树 / 散开时绕中心轴快速公转（转马式轮盘，不自转） ----
-  if (!collapsed) orbitSpin += 0.15 * dt;   // 公转角速度：约 42 秒一圈，慢到能看清并从容捏合
+  if (shuffle) {
+    shuffle.t = Math.min(1, shuffle.t + dt / 1.45);
+    orbitSpin = shuffle.from + shuffle.distance * (1 - Math.pow(1 - shuffle.t, 3));
+    if (shuffle.t >= 1) {
+      shuffle = null;
+      refreshTools();
+      updateHint();
+    }
+  } else if (!collapsed) orbitSpin += 0.15 * dt;
   boxes.forEach(b => {
     if ((drawAnim && drawAnim.box === b) || (focusCard && focusCard.box === b)) return;
     if (collapsed) {
@@ -1409,29 +2917,11 @@ function animate() {
     }
   });
 
-  // ---- 正前方盲盒：从贴近相机的盒子里挑一个，保持 1.2 秒，捏合就开它 ----
-  // 用"扇区随机"而不是"严格最前"：轨道半径统一，每圈所有盒子都会进入前方扇区，
-  // 避免相位对称的两个盒子互相锁死、导致某些盒子永远轮不到。
-  frontTimer -= dt;
-  if (!collapsed && !drawAnim && !focusCard) {
-    let maxZ = -Infinity;
-    for (const b of boxes) {
-      if (!b.group.visible || b.blend < 1) continue;
-      if (b.group.position.z > maxZ) maxZ = b.group.position.z;
-    }
-    const arc = [];
-    for (const b of boxes) {
-      if (!b.group.visible || b.blend < 1) continue;
-      if (b.group.position.z > maxZ - 1.0) arc.push(b.idx);   // 正前方约 ±24° 的盒子
-    }
-    const stillIn = arc.indexOf(frontBoxIdx) !== -1;
-    if (!stillIn || frontTimer <= 0) {
-      frontBoxIdx = arc.length ? arc[Math.floor(Math.random() * arc.length)] : -1;
-      frontTimer = 1.2;
-    }
-  } else {
-    frontBoxIdx = -1;
-  }
+  const aiming = !collapsed && !drawAnim && !focusCard && !shuffle && canDraw();
+  frontBoxIdx = aiming ? targetGift() : -1;
+  aimedBoxIdx = gesture.tracking ? frontBoxIdx : -1;
+  cursorEl.classList.toggle('aim', aiming && gesture.tracking);
+  cursorEl.classList.toggle('locked', aimedBoxIdx >= 0);
   for (const b of boxes) {
     const on = b.idx === frontBoxIdx;
     b.cube.scale.setScalar(on ? 1.16 + Math.sin(time * 4) * 0.06 : 1);
@@ -1485,16 +2975,25 @@ function animate() {
       box.group.scale.setScalar(Math.max(0.01, 2.4 * (1 - t * 2.5)));
       if (t > 0.4) {
         box.group.visible = false;
-        if (box.idx === GRAND_PRIZE_IDX) {
+        const entry = drawAnim.entry;
+        if (entry) {
+          // 仅在揭晓时记一次。切换模式、回看与未命中都不会写入。
+          results.push(entry);
+          saveRound();
+          refreshTools();
+        }
+        if (entry?.final) {
+          drawAnim = null;
+          showLetter(box, entry);
+        } else if (!entry && box.idx === GRAND_PRIZE_IDX) {
           // 终极大奖：直接开视频浮层
           drawAnim = null;
           focusCard = { box, card: null, video: true };
           Input.setState('focus');
           showPrize();
-          updateHint('终极大奖 · 关闭视频返回');
         } else {
           drawAnim.phase = 'cardOut'; drawAnim.t = 0;
-          const card = getCard(boxPhotoIndex(box.idx));
+          const card = getCard(entry ? entry.photo : boxPhotoIndex(box.idx));
           card.visible = true;
           card.scale.setScalar(0.05);
           card.position.copy(box.group.position);
@@ -1509,9 +3008,12 @@ function animate() {
       card.scale.setScalar(0.05 + ease * 2.15);    // 最终约 2.2 倍
       card.lookAt(camera.position);
       if (k >= 1) {
-        focusCard = { box, card: drawAnim.card };
+        focusCard = { box, card: drawAnim.card, entry: drawAnim.entry };
         drawAnim = null;
         Input.setState('focus');
+        if (focusCard.entry) {
+          presentPhotoResult();
+        }
       }
     }
   }
@@ -1525,11 +3027,13 @@ function animate() {
   treeGroup.rotation.y = rotY + autoRot;
   treeGroup.rotation.x = rotX;
 
+  renderHost(time);
   composer.render();
 }
 animate();
 
 addEventListener('resize', () => {
+  aimedBoxIdx = -1;
   camera.aspect = innerWidth / innerHeight;
   fitSky();
   camera.updateProjectionMatrix();
@@ -1547,7 +3051,7 @@ import { GestureRecognizer, FilesetResolver } from './libs/mediapipe/vision_bund
 
 const HOLD_FRAMES = 6;      // 同一手势连续成立帧数（约 0.2s）才触发，防抖
 const PINCH_ON = 0.45;      // 捏合判定：拇指-食指距离 / 手掌尺寸
-const HOLD_TIME_MS = 2000;  // 手离开画面多久算丢失
+const LOST_MS = 600;
 
 async function createRecognizer() {
   const vision = await FilesetResolver.forVisionTasks('./libs/mediapipe/wasm');
@@ -1622,7 +3126,9 @@ async function init() {
 
     const lm = res.landmarks && res.landmarks[0];
     if (!lm) {
-      if (performance.now() - lastSeen > 600) window.GestureBridge.handLost();
+      window.GestureBridge.holdToClose(false);
+      stable = 'None'; stableCount = 0;
+      if (performance.now() - lastSeen > LOST_MS) window.GestureBridge.handLost();
       return;
     }
     lastSeen = performance.now();
@@ -1632,30 +3138,34 @@ async function init() {
     const handSize = Math.hypot(midMcp.x - wrist.x, midMcp.y - wrist.y) || 1e-6;
     const pinchRatio = Math.hypot(thumb.x - index.x, thumb.y - index.y) / handSize;
 
-    // 镜像：手往右移，树往右转。不显示准星，只用小光点表示"手已识别"
+    // 镜像：手往右移，树和准星都往右。
     const palmX = 1 - wrist.x;
     window.GestureBridge.cursor(1 - index.x, index.y, true, palmX);
 
     const cat = res.gestures && res.gestures[0] && res.gestures[0][0];
     const catName = cat && cat.score > 0.6 ? cat.categoryName : 'None';
+    window.GestureBridge.holdToClose(catName === 'Closed_Fist');
 
     // 捏合：手指间距足够近，且不是握拳（握拳时指尖也贴在一起，要排除）
-    const isPinch = pinchRatio < PINCH_ON && catName !== 'Closed_Fist';
+    const isPinch = pinchRatio < (pinching ? PINCH_ON + .14 : PINCH_ON)
+      && catName !== 'Closed_Fist' && catName !== 'Victory';
     if (isPinch) {
       if (!pinching) {
         pinching = true;
         stable = 'None'; stableCount = 0;
-        window.GestureBridge.action('pinch');   // 边沿触发：一次捏合只抽一次
+        window.GestureBridge.action('pinch');
       }
     } else {
-      pinching = false;
+      // 握拳关闭后先分开两指再允许下一次捏合，避免松拳时误开下一盒。
+      pinching = catName === 'Closed_Fist';
     }
 
-    // 拳 / 掌：连续 N 帧一致才触发
+    // 拳 / 掌 / V：连续 N 帧一致才触发
     let g = 'None';
     if (!isPinch) {
       if (catName === 'Closed_Fist') g = 'fist';
       else if (catName === 'Open_Palm') g = 'palm';
+      else if (catName === 'Victory') g = 'victory';
     }
     if (g !== 'None') {
       if (g === stable) stableCount++;
