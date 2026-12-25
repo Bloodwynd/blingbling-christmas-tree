@@ -417,9 +417,35 @@
     #gesture-guide:not([open]) { width:108px; padding:8px 10px; }
     #gesture-guide .guide-list { max-height:calc(100dvh - 94px); overflow-y:auto; }
   }
+  #camera-preview {
+    position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: 64px;
+    z-index: 7; padding: 0; overflow: hidden; cursor: pointer;
+    background: #102733; color: #ffe0a4; border: 1px solid #efce9599;
+    border-radius: 14px; box-shadow: 0 5px 24px #0005;
+  }
+  #camera-preview video {
+    display: block; width: min(18vw, 220px, 34vh); aspect-ratio: 4/3;
+    object-fit: contain; transform: scaleX(-1);
+  }
+  #camera-preview span {
+    position: absolute; right: 4px; top: 4px; border-radius: 12px;
+    background: #081c29cc; font: 18px/24px sans-serif; width: 24px;
+  }
+  #camera-preview[aria-expanded="false"] video { position: absolute; opacity: 0; }
+  #camera-preview[aria-expanded="false"] span {
+    position: relative; display: block; inset: auto; font-size: 12px; width: auto; padding: 4px 12px;
+  }
+  @media (max-width: 1179px) {
+    #camera-preview { right: max(8px, env(safe-area-inset-right)); bottom: 108px; }
+    #camera-preview video { width: min(29vw, 168px, 32vh); }
+  }
 </style>
 </head>
 <body>
+<button id="camera-preview" hidden aria-expanded="true" aria-label="收起动作预览" title="收起动作预览">
+  <video muted playsinline></video>
+  <span aria-hidden="true">−</span>
+</button>
 <section id="journey" aria-label="十周年纪念抽奖">
   <div id="journey-title"></div>
   <div id="stars" aria-label="点击已点亮的星星回看"></div>
@@ -3099,11 +3125,31 @@ async function init() {
   }
   clearTimeout(waiting);
 
-  const video = document.createElement('video');
+  const preview = document.getElementById('camera-preview');
+  const video = preview.querySelector('video');
   video.srcObject = stream;
   video.muted = true;
   video.playsInline = true;
-  await video.play();
+  try {
+    await video.play();
+  } catch {
+    stream.getTracks().forEach(track => track.stop());
+    window.GestureBridge.fail('摄像头播放失败');
+    return;
+  }
+  preview.hidden = false;
+  preview.addEventListener('click', event => {
+    event.stopPropagation();
+    const expand = preview.getAttribute('aria-expanded') !== 'true';
+    preview.setAttribute('aria-expanded', String(expand));
+    preview.title = expand ? '收起动作预览' : '展开动作预览';
+    preview.setAttribute('aria-label', preview.title);
+    preview.querySelector('span').textContent = expand ? '−' : '动作预览';
+  });
+  stream.getVideoTracks()[0].addEventListener('ended', () => {
+    preview.hidden = true;
+    window.GestureBridge.fail('摄像头已断开');
+  });
   window.GestureBridge.ready();
 
   let lastTime = -1;          // 只在视频有新帧时推理，避免空转
